@@ -1,20 +1,49 @@
-import { pgTable, uuid, text, timestamp, boolean, integer, numeric, date, time, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, boolean, integer, numeric, date, time, index, uniqueIndex, pgEnum } from 'drizzle-orm/pg-core';
 
+export const admins = pgTable('admins', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull().unique(),
+  phoneNumber: text('phone_number').unique(),
+  passwordHash: text('password_hash').notNull(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  role: text('role').$type<'super_admin' | 'admin'>().notNull().default('admin'),
+  isActive: boolean('is_active').notNull().default(true),
+  avatarKey: text('avatar_key'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
 
+// ── Admin Tokens (activation & password reset) ──
+// Single-use, expiring tokens. The raw token is emailed to the admin; only its
+// SHA-256 hash is stored here.
+
+export const adminTokens = pgTable('admin_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  adminId: uuid('admin_id').notNull().references(() => admins.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  purpose: text('purpose').$type<'activation' | 'password_reset'>().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
 
 // ── Roles ──
+export const roleNameEnum = pgEnum('role_name', [
+  'CLIENT',
+  'PROPRIETAIRE',
+]);
 
 export const roles = pgTable('roles', {
   id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').$type<'CLIENT' | 'PROPRIETAIRE' | 'ADMIN'>().notNull().unique(),
-  description: text('description'),
+  name: roleNameEnum('name').notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // ── Utilisateurs ──
 
-export const utilisateurs = pgTable(
-  'utilisateurs',
+export const users = pgTable(
+  'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     roleId: uuid('role_id').notNull().references(() => roles.id, { onDelete: 'restrict' }),
@@ -29,13 +58,13 @@ export const utilisateurs = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('utilisateurs_role_id_idx').on(table.roleId),
+    index('users_role_id_idx').on(table.roleId),
   ],
 );
 
 export const otpCodes = pgTable('otp_codes', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => utilisateurs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   code: text('code').notNull(),
   purpose: text('purpose').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -47,7 +76,7 @@ export const otpCodes = pgTable('otp_codes', {
 
 export const sessionsRefresh = pgTable('sessions_refresh', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => utilisateurs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   familyId: uuid('family_id').notNull(),
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -72,7 +101,7 @@ export const boutiques = pgTable(
   'boutiques',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    ownerId: uuid('owner_id').notNull().references(() => utilisateurs.id, { onDelete: 'restrict' }),
+    ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
     categoryId: uuid('category_id').notNull().references(() => categories.id, { onDelete: 'restrict' }),
     name: text('name').notNull(),
     description: text('description'),
@@ -142,7 +171,7 @@ export const reservations = pgTable(
   'reservations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    customerId: uuid('customer_id').notNull().references(() => utilisateurs.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
     serviceId: uuid('service_id').notNull().references(() => services.id, { onDelete: 'restrict' }),
     startAt: timestamp('start_at', { withTimezone: true }).notNull(),
     endAt: timestamp('end_at', { withTimezone: true }).notNull(),
@@ -183,16 +212,16 @@ export const favoris = pgTable(
   'favoris',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    utilisateurId: uuid('utilisateur_id').notNull().references(() => utilisateurs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     boutiqueId: uuid('boutique_id').notNull().references(() => boutiques.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('favoris_utilisateur_boutique_idx').on(
-      table.utilisateurId,
+    uniqueIndex('favoris_user_boutique_idx').on(
+      table.userId,
       table.boutiqueId,
     ),
-    index('favoris_utilisateur_id_idx').on(table.utilisateurId),
+    index('favoris_user_id_idx').on(table.userId),
   ],
 );
 
@@ -240,7 +269,7 @@ export const notifications = pgTable(
   'notifications',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    userId: uuid('user_id').notNull().references(() => utilisateurs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     bookingId: uuid('booking_id').references(() => reservations.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     message: text('message').notNull(),
