@@ -97,8 +97,8 @@ export const categories = pgTable('categories', {
 // ── Boutiques ──
 
 
-export const boutiques = pgTable(
-  'boutiques',
+export const shops = pgTable(
+  'shops',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
@@ -115,9 +115,9 @@ export const boutiques = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true,}).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', {withTimezone: true,}).defaultNow().notNull(),},
   (table) => [
-    index('boutiques_owner_id_idx').on(table.ownerId),
-    index('boutiques_category_id_idx').on(table.categoryId),
-    index('boutiques_ville_idx').on(table.ville),
+    index('shops_owner_id_idx').on(table.ownerId),
+    index('shops_category_id_idx').on(table.categoryId),
+    index('shops_ville_idx').on(table.ville),
   ],
 );
 
@@ -127,7 +127,7 @@ export const services = pgTable(
   'services',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    shopId: uuid('shop_id').notNull().references(() => boutiques.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
     price: numeric('price', { precision: 10, scale: 2, mode: 'number' }).notNull(),
@@ -145,11 +145,11 @@ export const services = pgTable(
 // ── Disponibilites ──
 // `specificDate` permet de définir une disponibilité pour une date précise.
 
-export const disponibilites = pgTable(
-  'disponibilites',
+export const availabilitys = pgTable(
+  'availabilitys',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    shopId: uuid('shop_id').notNull().references(() => boutiques.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'cascade' }),
     dayOfWeek: text('day_of_week').$type<'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'>().notNull(),
     startTime: time('start_time').notNull(),
     endTime: time('end_time').notNull(),
@@ -158,17 +158,17 @@ export const disponibilites = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('disponibilites_shop_id_idx').on(table.shopId),
-    index('disponibilites_day_idx').on(table.dayOfWeek),
-    index('disponibilites_specific_date_idx').on(table.specificDate),
+    index('availabilitys_shop_id_idx').on(table.shopId),
+    index('availabilitys_day_idx').on(table.dayOfWeek),
+    index('availabilitys_specific_date_idx').on(table.specificDate),
   ],
 );
 
 // ── Reservations ──
 // `priceAtBooking` : prix conservé au moment de la réservation.
 
-export const reservations = pgTable(
-  'reservations',
+export const bookings = pgTable(
+  'bookings',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     customerId: uuid('customer_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
@@ -182,10 +182,10 @@ export const reservations = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('reservations_customer_id_idx').on(table.customerId),
-    index('reservations_service_id_idx').on(table.serviceId),
-    index('reservations_start_at_idx').on(table.startAt),
-    index('reservations_status_idx').on(table.status),
+    index('bookings_customer_id_idx').on(table.customerId),
+    index('bookings_service_id_idx').on(table.serviceId),
+    index('bookings_start_at_idx').on(table.startAt),
+    index('bookings_status_idx').on(table.status),
   ],
 );
 
@@ -195,7 +195,7 @@ export const avis = pgTable(
   'avis',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    bookingId: uuid('booking_id').notNull().references(() => reservations.id, { onDelete: 'cascade' }),
+    bookingId: uuid('booking_id').notNull().references(() => bookings.id, { onDelete: 'cascade' }),
     rating: integer('rating').notNull(),
     comment: text('comment'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -207,19 +207,18 @@ export const avis = pgTable(
 );
 
 
-
 export const favoris = pgTable(
   'favoris',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-    boutiqueId: uuid('boutique_id').notNull().references(() => boutiques.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('favoris_user_boutique_idx').on(
+    uniqueIndex('favoris_user_shop_idx').on(
       table.userId,
-      table.boutiqueId,
+      table.shopId,
     ),
     index('favoris_user_id_idx').on(table.userId),
   ],
@@ -227,11 +226,11 @@ export const favoris = pgTable(
 
 //  Photos Boutiques 
 
-export const photosBoutiques = pgTable(
-  'photos_boutiques',
+export const photosshops = pgTable(
+  'photos_shops',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    shopId: uuid('shop_id').notNull().references(() => boutiques.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'cascade' }),
     objectKey: text('object_key').notNull().unique(),
     caption: text('caption'),
     position: integer('position').notNull().default(0),
@@ -239,8 +238,8 @@ export const photosBoutiques = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('photos_boutiques_shop_id_idx').on(table.shopId),
-    index('photos_boutiques_position_idx').on(table.shopId, table.position),
+    index('photos_shops_shop_id_idx').on(table.shopId),
+    index('photos_shops_position_idx').on(table.shopId, table.position),
   ],
 );
 
@@ -270,7 +269,7 @@ export const notifications = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-    bookingId: uuid('booking_id').references(() => reservations.id, { onDelete: 'set null' }),
+    bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     message: text('message').notNull(),
     isRead: boolean('is_read').notNull().default(false),

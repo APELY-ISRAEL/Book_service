@@ -11,14 +11,17 @@ export const CreateUserRequest = z.object({
   phone: phoneSchema,
   email: emailField,
   password: strongPassword,
+  // Account type chosen at signup: customer or shop owner.
+  role: z.enum(['CLIENT', 'PROPRIETAIRE']).default('CLIENT'),
 });
 
 // ── Update User Request ──
 
 export const UpdateUserRequest = CreateUserRequest.partial().omit({
   password: true,
-  email: true
-});
+  email: true,
+  role: true,
+}).strict();
 
 // ── Delete User Param ──
 

@@ -10,7 +10,7 @@ export const UserProfileResponse = z.object({
   email: z.string().email().nullable(),
   phone: z.string().nullable(),
   isActive: z.boolean(),
-  role: z.enum(['CLIENT', 'PROPRIETAIRE', 'ADMIN']),
+  role: z.enum(['CLIENT', 'PROPRIETAIRE']),
   avatarUrl: z.string().url().nullable().optional(),
   createdAt: z.string().datetime(),
 });

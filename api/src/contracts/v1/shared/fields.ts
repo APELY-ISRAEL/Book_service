@@ -32,3 +32,40 @@ export const phoneSchema = z.string().regex(phoneRegex, 'Phone number must be va
 // ── One-time codes ──
 
 export const otpCode = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
+
+// ── Text ──
+
+export const optionalText = (max: number) => z.string().trim().max(max);
+
+// ── Date / time ──
+
+/* Time of day, "HH:MM" or "HH:MM:SS" (Postgres `time`). */
+export const timeField = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Time must be in HH:MM or HH:MM:SS format');
+
+/* Calendar date, "YYYY-MM-DD" (Postgres `date`). */
+export const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
+
+export const datetimeField = z.string().datetime({ offset: true, message: 'Invalid ISO datetime' });
+
+/* Normalizes "HH:MM" to "HH:MM:SS" so times compare lexicographically. */
+export const normalizeTime = (value: string) => (value.length === 5 ? `${value}:00` : value);
+
+// ── Money / geo ──
+
+export const priceField = z.number().nonnegative('Price must be positive').max(99_999_999.99);
+
+export const latitudeField = z.number().min(-90).max(90);
+export const longitudeField = z.number().min(-180).max(180);
+
+// ── Query helpers ──
+
+/* Query-string boolean: "true"/"false" (z.coerce.boolean would turn "false" into true). */
+export const booleanQuery = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+// ── Uploads ──
+
+export const imageContentType = z.enum(['image/jpeg', 'image/png', 'image/webp'], {
+  message: 'contentType must be image/jpeg, image/png or image/webp',
+});

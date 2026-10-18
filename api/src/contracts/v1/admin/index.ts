@@ -42,9 +42,11 @@ export {
   PlatformStatsResponse,
   AdminUserResponse,
   PaginatedUsersResponse,
+  UpdateUserStatusRequest,
 } from './admin.management.js';
 export type {
   PlatformStatsResponseType,
   AdminUserResponseType,
   PaginatedUsersResponseType,
+  UpdateUserStatusInput,
 } from './admin.management.js';

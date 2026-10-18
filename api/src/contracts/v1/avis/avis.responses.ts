@@ -1,0 +1,31 @@
+import { z } from 'zod';
+import { paginated } from '../shared/pagination.js';
+
+// ── Avis Response ──
+
+export const AvisResponse = z.object({
+  id: z.string().uuid(),
+  bookingId: z.string().uuid(),
+  rating: z.number().int(),
+  comment: z.string().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+// ── Paginated Avis Response ──
+
+export const PaginatedAvisResponse = paginated(AvisResponse);
+
+// ── Rating Summary Response ──
+// Aggregate for a shop or a service. `averageRating` is null when there are no reviews.
+
+export const RatingSummaryResponse = z.object({
+  averageRating: z.number().min(1).max(5).nullable(),
+  totalReviews: z.number().int(),
+});
+
+// ── Type exports ──
+
+export type AvisResponseType = z.infer<typeof AvisResponse>;
+export type PaginatedAvisResponseType = z.infer<typeof PaginatedAvisResponse>;
+export type RatingSummaryResponseType = z.infer<typeof RatingSummaryResponse>;
