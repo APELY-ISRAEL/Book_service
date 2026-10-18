@@ -14,6 +14,20 @@ const BCRYPT_ROUNDS = 10;
 const OTP_TTL_MINUTES = 10;
 const REFRESH_TTL_DAYS = Number(process.env.JWT_REFRESH_TTL_DAYS) > 0 ? Number(process.env.JWT_REFRESH_TTL_DAYS) : 30;
 
+/**
+ * Dev only: with DEV_OTP_CODE=123456 in .env, every OTP is that code, so the
+ * flows can be tested without an email provider. Ignored in production.
+ */
+function nextOtpCode(): string {
+  const fixed = process.env.DEV_OTP_CODE;
+  if (!fixed || process.env.NODE_ENV === 'production') return generateOtpCode();
+  if (!/^\d{6}$/.test(fixed)) {
+    console.warn('[auth] DEV_OTP_CODE must be 6 digits — using a random code');
+    return generateOtpCode();
+  }
+  return fixed;
+}
+
 /** Same answer whether the account exists or not (no account enumeration). */
 const GENERIC_OTP_MESSAGE = 'If an account exists for this email, a code has been sent';
 
@@ -172,7 +186,7 @@ export class AuthService {
   private async issueOtp(user: UserProfile, purpose: OtpPurpose): Promise<void> {
     await this.otpRepo.invalidateAll(user.id, purpose);
 
-    const code = generateOtpCode();
+    const code = nextOtpCode();
     await this.otpRepo.create({
       id: randomUUID(),
       userId: user.id,

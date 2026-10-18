@@ -1,9 +1,303 @@
 {
-  "id": "c5b4f278-7939-41d3-b4ca-7708de653b99",
+  "id": "c9655505-f01a-4902-bce6-58b9ab2a33cb",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.admin_tokens": {
+      "name": "admin_tokens",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "admin_id": {
+          "name": "admin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "admin_tokens_admin_id_admins_id_fk": {
+          "name": "admin_tokens_admin_id_admins_id_fk",
+          "tableFrom": "admin_tokens",
+          "tableTo": "admins",
+          "columnsFrom": [
+            "admin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.admins": {
+      "name": "admins",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone_number": {
+          "name": "phone_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'admin'"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "avatar_key": {
+          "name": "avatar_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "admins_email_unique": {
+          "name": "admins_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        },
+        "admins_phone_number_unique": {
+          "name": "admins_phone_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "phone_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.availabilitys": {
+      "name": "availabilitys",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "shop_id": {
+          "name": "shop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day_of_week": {
+          "name": "day_of_week",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specific_date": {
+          "name": "specific_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "availabilitys_shop_id_idx": {
+          "name": "availabilitys_shop_id_idx",
+          "columns": [
+            {
+              "expression": "shop_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "availabilitys_day_idx": {
+          "name": "availabilitys_day_idx",
+          "columns": [
+            {
+              "expression": "day_of_week",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "availabilitys_specific_date_idx": {
+          "name": "availabilitys_specific_date_idx",
+          "columns": [
+            {
+              "expression": "specific_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "availabilitys_shop_id_shops_id_fk": {
+          "name": "availabilitys_shop_id_shops_id_fk",
+          "tableFrom": "availabilitys",
+          "tableTo": "shops",
+          "columnsFrom": [
+            "shop_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.avis": {
       "name": "avis",
       "schema": "",
@@ -66,10 +360,10 @@
         }
       },
       "foreignKeys": {
-        "avis_booking_id_reservations_id_fk": {
-          "name": "avis_booking_id_reservations_id_fk",
+        "avis_booking_id_bookings_id_fk": {
+          "name": "avis_booking_id_bookings_id_fk",
           "tableFrom": "avis",
-          "tableTo": "reservations",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
@@ -86,8 +380,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.boutiques": {
-      "name": "boutiques",
+    "public.bookings": {
+      "name": "bookings",
       "schema": "",
       "columns": {
         "id": {
@@ -97,69 +391,45 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "owner_id": {
-          "name": "owner_id",
+        "customer_id": {
+          "name": "customer_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "category_id": {
-          "name": "category_id",
+        "service_id": {
+          "name": "service_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
+        "start_at": {
+          "name": "start_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
+        "end_at": {
+          "name": "end_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "postal_code": {
-          "name": "postal_code",
-          "type": "text",
+        "price_at_booking": {
+          "name": "price_at_booking",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": true
         },
-        "ville": {
-          "name": "ville",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "country": {
-          "name": "country",
+        "status": {
+          "name": "status",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'France'"
+          "default": "'PENDING'"
         },
-        "latitude": {
-          "name": "latitude",
-          "type": "numeric(10, 7)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "longitude": {
-          "name": "longitude",
-          "type": "numeric(10, 7)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "phone": {
-          "name": "phone",
+        "comment": {
+          "name": "comment",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -180,11 +450,11 @@
         }
       },
       "indexes": {
-        "boutiques_owner_id_idx": {
-          "name": "boutiques_owner_id_idx",
+        "bookings_customer_id_idx": {
+          "name": "bookings_customer_id_idx",
           "columns": [
             {
-              "expression": "owner_id",
+              "expression": "customer_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -195,11 +465,11 @@
           "method": "btree",
           "with": {}
         },
-        "boutiques_category_id_idx": {
-          "name": "boutiques_category_id_idx",
+        "bookings_service_id_idx": {
+          "name": "bookings_service_id_idx",
           "columns": [
             {
-              "expression": "category_id",
+              "expression": "service_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -210,11 +480,26 @@
           "method": "btree",
           "with": {}
         },
-        "boutiques_ville_idx": {
-          "name": "boutiques_ville_idx",
+        "bookings_start_at_idx": {
+          "name": "bookings_start_at_idx",
           "columns": [
             {
-              "expression": "ville",
+              "expression": "start_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bookings_status_idx": {
+          "name": "bookings_status_idx",
+          "columns": [
+            {
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -227,12 +512,12 @@
         }
       },
       "foreignKeys": {
-        "boutiques_owner_id_utilisateurs_id_fk": {
-          "name": "boutiques_owner_id_utilisateurs_id_fk",
-          "tableFrom": "boutiques",
-          "tableTo": "utilisateurs",
+        "bookings_customer_id_users_id_fk": {
+          "name": "bookings_customer_id_users_id_fk",
+          "tableFrom": "bookings",
+          "tableTo": "users",
           "columnsFrom": [
-            "owner_id"
+            "customer_id"
           ],
           "columnsTo": [
             "id"
@@ -240,12 +525,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "boutiques_category_id_categories_id_fk": {
-          "name": "boutiques_category_id_categories_id_fk",
-          "tableFrom": "boutiques",
-          "tableTo": "categories",
+        "bookings_service_id_services_id_fk": {
+          "name": "bookings_service_id_services_id_fk",
+          "tableFrom": "bookings",
+          "tableTo": "services",
           "columnsFrom": [
-            "category_id"
+            "service_id"
           ],
           "columnsTo": [
             "id"
@@ -307,130 +592,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.disponibilites": {
-      "name": "disponibilites",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "shop_id": {
-          "name": "shop_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day_of_week": {
-          "name": "day_of_week",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_time": {
-          "name": "start_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_time": {
-          "name": "end_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "specific_date": {
-          "name": "specific_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "disponibilites_shop_id_idx": {
-          "name": "disponibilites_shop_id_idx",
-          "columns": [
-            {
-              "expression": "shop_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "disponibilites_day_idx": {
-          "name": "disponibilites_day_idx",
-          "columns": [
-            {
-              "expression": "day_of_week",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "disponibilites_specific_date_idx": {
-          "name": "disponibilites_specific_date_idx",
-          "columns": [
-            {
-              "expression": "specific_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "disponibilites_shop_id_boutiques_id_fk": {
-          "name": "disponibilites_shop_id_boutiques_id_fk",
-          "tableFrom": "disponibilites",
-          "tableTo": "boutiques",
-          "columnsFrom": [
-            "shop_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.favoris": {
       "name": "favoris",
       "schema": "",
@@ -442,14 +603,14 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "utilisateur_id": {
-          "name": "utilisateur_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "boutique_id": {
-          "name": "boutique_id",
+        "shop_id": {
+          "name": "shop_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -463,17 +624,17 @@
         }
       },
       "indexes": {
-        "favoris_utilisateur_boutique_idx": {
-          "name": "favoris_utilisateur_boutique_idx",
+        "favoris_user_shop_idx": {
+          "name": "favoris_user_shop_idx",
           "columns": [
             {
-              "expression": "utilisateur_id",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "boutique_id",
+              "expression": "shop_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -484,11 +645,11 @@
           "method": "btree",
           "with": {}
         },
-        "favoris_utilisateur_id_idx": {
-          "name": "favoris_utilisateur_id_idx",
+        "favoris_user_id_idx": {
+          "name": "favoris_user_id_idx",
           "columns": [
             {
-              "expression": "utilisateur_id",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -501,12 +662,12 @@
         }
       },
       "foreignKeys": {
-        "favoris_utilisateur_id_utilisateurs_id_fk": {
-          "name": "favoris_utilisateur_id_utilisateurs_id_fk",
+        "favoris_user_id_users_id_fk": {
+          "name": "favoris_user_id_users_id_fk",
           "tableFrom": "favoris",
-          "tableTo": "utilisateurs",
+          "tableTo": "users",
           "columnsFrom": [
-            "utilisateur_id"
+            "user_id"
           ],
           "columnsTo": [
             "id"
@@ -514,12 +675,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "favoris_boutique_id_boutiques_id_fk": {
-          "name": "favoris_boutique_id_boutiques_id_fk",
+        "favoris_shop_id_shops_id_fk": {
+          "name": "favoris_shop_id_shops_id_fk",
           "tableFrom": "favoris",
-          "tableTo": "boutiques",
+          "tableTo": "shops",
           "columnsFrom": [
-            "boutique_id"
+            "shop_id"
           ],
           "columnsTo": [
             "id"
@@ -638,10 +799,10 @@
         }
       },
       "foreignKeys": {
-        "notifications_user_id_utilisateurs_id_fk": {
-          "name": "notifications_user_id_utilisateurs_id_fk",
+        "notifications_user_id_users_id_fk": {
+          "name": "notifications_user_id_users_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "utilisateurs",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
@@ -651,10 +812,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "notifications_booking_id_reservations_id_fk": {
-          "name": "notifications_booking_id_reservations_id_fk",
+        "notifications_booking_id_bookings_id_fk": {
+          "name": "notifications_booking_id_bookings_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "reservations",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
@@ -723,10 +884,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "otp_codes_user_id_utilisateurs_id_fk": {
-          "name": "otp_codes_user_id_utilisateurs_id_fk",
+        "otp_codes_user_id_users_id_fk": {
+          "name": "otp_codes_user_id_users_id_fk",
           "tableFrom": "otp_codes",
-          "tableTo": "utilisateurs",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
@@ -739,124 +900,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.photos_boutiques": {
-      "name": "photos_boutiques",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "shop_id": {
-          "name": "shop_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "object_key": {
-          "name": "object_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "caption": {
-          "name": "caption",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "is_primary": {
-          "name": "is_primary",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "photos_boutiques_shop_id_idx": {
-          "name": "photos_boutiques_shop_id_idx",
-          "columns": [
-            {
-              "expression": "shop_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "photos_boutiques_position_idx": {
-          "name": "photos_boutiques_position_idx",
-          "columns": [
-            {
-              "expression": "shop_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "photos_boutiques_shop_id_boutiques_id_fk": {
-          "name": "photos_boutiques_shop_id_boutiques_id_fk",
-          "tableFrom": "photos_boutiques",
-          "tableTo": "boutiques",
-          "columnsFrom": [
-            "shop_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "photos_boutiques_object_key_unique": {
-          "name": "photos_boutiques_object_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "object_key"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -972,8 +1015,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.reservations": {
-      "name": "reservations",
+    "public.photos_shops": {
+      "name": "photos_shops",
       "schema": "",
       "columns": {
         "id": {
@@ -983,48 +1026,37 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "customer_id": {
-          "name": "customer_id",
+        "shop_id": {
+          "name": "shop_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "service_id": {
-          "name": "service_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_at": {
-          "name": "start_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_at": {
-          "name": "end_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "price_at_booking": {
-          "name": "price_at_booking",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
+        "object_key": {
+          "name": "object_key",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'PENDING'"
+          "notNull": true
         },
-        "comment": {
-          "name": "comment",
+        "caption": {
+          "name": "caption",
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "is_primary": {
+          "name": "is_primary",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -1032,21 +1064,14 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "reservations_customer_id_idx": {
-          "name": "reservations_customer_id_idx",
+        "photos_shops_shop_id_idx": {
+          "name": "photos_shops_shop_id_idx",
           "columns": [
             {
-              "expression": "customer_id",
+              "expression": "shop_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1057,41 +1082,17 @@
           "method": "btree",
           "with": {}
         },
-        "reservations_service_id_idx": {
-          "name": "reservations_service_id_idx",
+        "photos_shops_position_idx": {
+          "name": "photos_shops_position_idx",
           "columns": [
             {
-              "expression": "service_id",
+              "expression": "shop_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reservations_start_at_idx": {
-          "name": "reservations_start_at_idx",
-          "columns": [
+            },
             {
-              "expression": "start_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reservations_status_idx": {
-          "name": "reservations_status_idx",
-          "columns": [
-            {
-              "expression": "status",
+              "expression": "position",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1104,35 +1105,30 @@
         }
       },
       "foreignKeys": {
-        "reservations_customer_id_utilisateurs_id_fk": {
-          "name": "reservations_customer_id_utilisateurs_id_fk",
-          "tableFrom": "reservations",
-          "tableTo": "utilisateurs",
+        "photos_shops_shop_id_shops_id_fk": {
+          "name": "photos_shops_shop_id_shops_id_fk",
+          "tableFrom": "photos_shops",
+          "tableTo": "shops",
           "columnsFrom": [
-            "customer_id"
+            "shop_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "reservations_service_id_services_id_fk": {
-          "name": "reservations_service_id_services_id_fk",
-          "tableFrom": "reservations",
-          "tableTo": "services",
-          "columnsFrom": [
-            "service_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "photos_shops_object_key_unique": {
+          "name": "photos_shops_object_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "object_key"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1150,15 +1146,10 @@
         },
         "name": {
           "name": "name",
-          "type": "text",
+          "type": "role_name",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1280,10 +1271,10 @@
         }
       },
       "foreignKeys": {
-        "services_shop_id_boutiques_id_fk": {
-          "name": "services_shop_id_boutiques_id_fk",
+        "services_shop_id_shops_id_fk": {
+          "name": "services_shop_id_shops_id_fk",
           "tableFrom": "services",
-          "tableTo": "boutiques",
+          "tableTo": "shops",
           "columnsFrom": [
             "shop_id"
           ],
@@ -1357,10 +1348,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "sessions_refresh_user_id_utilisateurs_id_fk": {
-          "name": "sessions_refresh_user_id_utilisateurs_id_fk",
+        "sessions_refresh_user_id_users_id_fk": {
+          "name": "sessions_refresh_user_id_users_id_fk",
           "tableFrom": "sessions_refresh",
-          "tableTo": "utilisateurs",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1385,8 +1376,182 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.utilisateurs": {
-      "name": "utilisateurs",
+    "public.shops": {
+      "name": "shops",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ville": {
+          "name": "ville",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'France'"
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "numeric(10, 7)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "numeric(10, 7)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "shops_owner_id_idx": {
+          "name": "shops_owner_id_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shops_category_id_idx": {
+          "name": "shops_category_id_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shops_ville_idx": {
+          "name": "shops_ville_idx",
+          "columns": [
+            {
+              "expression": "ville",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "shops_owner_id_users_id_fk": {
+          "name": "shops_owner_id_users_id_fk",
+          "tableFrom": "shops",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "shops_category_id_categories_id_fk": {
+          "name": "shops_category_id_categories_id_fk",
+          "tableFrom": "shops",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
       "schema": "",
       "columns": {
         "id": {
@@ -1461,8 +1626,8 @@
         }
       },
       "indexes": {
-        "utilisateurs_role_id_idx": {
-          "name": "utilisateurs_role_id_idx",
+        "users_role_id_idx": {
+          "name": "users_role_id_idx",
           "columns": [
             {
               "expression": "role_id",
@@ -1478,9 +1643,9 @@
         }
       },
       "foreignKeys": {
-        "utilisateurs_role_id_roles_id_fk": {
-          "name": "utilisateurs_role_id_roles_id_fk",
-          "tableFrom": "utilisateurs",
+        "users_role_id_roles_id_fk": {
+          "name": "users_role_id_roles_id_fk",
+          "tableFrom": "users",
           "tableTo": "roles",
           "columnsFrom": [
             "role_id"
@@ -1494,15 +1659,15 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "utilisateurs_email_unique": {
-          "name": "utilisateurs_email_unique",
+        "users_email_unique": {
+          "name": "users_email_unique",
           "nullsNotDistinct": false,
           "columns": [
             "email"
           ]
         },
-        "utilisateurs_phone_unique": {
-          "name": "utilisateurs_phone_unique",
+        "users_phone_unique": {
+          "name": "users_phone_unique",
           "nullsNotDistinct": false,
           "columns": [
             "phone"
@@ -1514,7 +1679,16 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
+  "enums": {
+    "public.role_name": {
+      "name": "role_name",
+      "schema": "public",
+      "values": [
+        "CLIENT",
+        "PROPRIETAIRE"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

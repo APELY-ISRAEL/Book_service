@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { z } from 'zod';
 import type { RouteSchemaConfig } from './zod-validation.plugin.js';
 
 /**
@@ -38,8 +38,14 @@ declare module 'fastify' {
   }
 }
 
-const jsonSchema = (schema: unknown) => {
-  const out = zodToJsonSchema(schema as never, { target: 'openApi3', $refStrategy: 'none' }) as Record<string, unknown>;
+/**
+ * Zod 4 → OpenAPI 3.0 JSON Schema (native `z.toJSONSchema`; the
+ * zod-to-json-schema package only understands Zod 3 and produced `{}`).
+ * `io: 'input'` documents what the client sends (defaults optional),
+ * `io: 'output'` what the API returns.
+ */
+const jsonSchema = (schema: unknown, io: 'input' | 'output' = 'input') => {
+  const out = z.toJSONSchema(schema as z.ZodType, { target: 'openapi-3.0', io, unrepresentable: 'any' }) as Record<string, unknown>;
   delete out.$schema;
   return out;
 };
@@ -106,7 +112,7 @@ async function swaggerPlugin(fastify: FastifyInstance) {
     openapi: {
       openapi: '3.0.3',
       info: {
-        title: 'I-VITE API',
+        title: 'I-BOOKING API',
         description: 'Auto-generated from route Zod contracts. Every request requires the `api-version` query param (v1).',
         version: '0.1.0',
       },
@@ -133,7 +139,7 @@ async function swaggerPlugin(fastify: FastifyInstance) {
       const successStatus = docs?.successStatus ?? 200;
       if (cfg?.response) {
         responses[successStatus] = {
-          ...jsonSchema(cfg.response),
+          ...jsonSchema(cfg.response, 'output'),
           description: docs?.successDescription ?? 'Success',
         };
       } else {
