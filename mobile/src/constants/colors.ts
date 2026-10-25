@@ -27,6 +27,8 @@ export const Palette = {
   // Feedback
   danger: '#B42318',
   dangerSoft: '#FDECEA',
+  amber: '#B54708',
+  amberSoft: '#FEF0C7',
 
   white: '#FFFFFF',
   shadow: '#051E1A',
@@ -57,6 +59,8 @@ export const AppColors = {
 
   error: Palette.danger,
   errorSoft: Palette.dangerSoft,
+  warning: Palette.amber,
+  warningSoft: Palette.amberSoft,
   shadow: Palette.shadow,
 
   // Translucent layers on the dark green surfaces
@@ -68,6 +72,8 @@ export const AppColors = {
 
 /** Drop shadows (CSS `boxShadow` syntax). */
 export const Shadows = {
+  card: '0 4px 14px rgba(5, 30, 26, 0.06)',
+  tabBar: '0 -6px 20px rgba(5, 30, 26, 0.08)',
   floating: '0 10px 24px rgba(5, 30, 26, 0.28)',
   logo: '0 18px 40px rgba(5, 30, 26, 0.45)',
 } as const;

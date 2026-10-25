@@ -1,4 +1,4 @@
-/** Corner radii and sizes shared by the auth UI kit. */
+/** Corner radii and sizes shared by the UI kit. */
 
 export const Radius = {
   sm: 12,

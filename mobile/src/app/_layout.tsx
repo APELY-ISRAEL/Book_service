@@ -1,10 +1,10 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
 import { FontAssets } from '@/constants/typography';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { AppProviders } from '@/providers/app-providers';
 // API — import { useAuth } from '@/hooks/use-auth';
 // API — import { AuthProvider } from '@/providers/auth-provider';
 
@@ -20,13 +20,12 @@ function RootNavigator() {
       <Stack.Screen name="index" />
       <Stack.Screen name="aniamtion" options={{ animation: 'none' }} />
       <Stack.Screen name="auth" options={{ animation: 'fade' }} />
-      <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(app)" options={{ animation: 'fade' }} />
     </Stack>
   );
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts(FontAssets);
   const ready = fontsLoaded || !!fontError;
 
@@ -38,10 +37,10 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <AppProviders>
       {/* API — <AuthProvider> */}
       <RootNavigator />
       {/* API — </AuthProvider> */}
-    </ThemeProvider>
+    </AppProviders>
   );
 }

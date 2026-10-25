@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode, type Ref } from 'react';
-import { TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native';
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { AppColors } from '@/constants/colors';
-import { Sizes } from '@/constants/layout';
-import { textFieldStyles as styles } from '@/styles/ui/text-field.styles';
+import { Radius, Sizes } from '@/constants/layout';
+import { TextVariants } from '@/constants/typography';
 
 import { AppText } from './app-text';
 import { FieldMessage } from './field-message';
@@ -64,3 +64,39 @@ export function TextField({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    gap: 6,
+  },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: Sizes.input,
+    paddingLeft: 14,
+    paddingRight: 14,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: AppColors.borderInput,
+    backgroundColor: AppColors.surface,
+  },
+  withAccessory: {
+    paddingRight: 4,
+  },
+  focused: {
+    borderColor: AppColors.borderFocus,
+    boxShadow: `0 0 0 3px ${AppColors.focusRing}`,
+  },
+  invalid: {
+    borderColor: AppColors.error,
+  },
+  input: {
+    ...TextVariants.input,
+    flex: 1,
+    minWidth: 0,
+    height: '100%',
+    padding: 0,
+    color: AppColors.text,
+  },
+});

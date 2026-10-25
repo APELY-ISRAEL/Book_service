@@ -11,7 +11,6 @@ interface AuthSwitchLinkProps {
   href: Href;
 }
 
-/** "Pas encore de compte ? Créer un compte" — swaps login and signup. */
 export function AuthSwitchLink({ question, action, href }: AuthSwitchLinkProps) {
   return (
     <View style={styles.row}>

@@ -16,7 +16,6 @@ interface AuthHeaderProps {
   backLabel?: string;
 }
 
-/** Back button, optional icon badge, title and subtitle shared by the auth screens. */
 export function AuthHeader({ title, subtitle, icon: Icon, backFallback, backLabel = 'Retour' }: AuthHeaderProps) {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(backFallback));
 

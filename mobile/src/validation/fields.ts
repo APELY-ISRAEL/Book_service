@@ -1,3 +1,4 @@
+import { getCountryByCca2, isValidPhoneNumber } from 'rn-international-phone-number';
 import { z } from 'zod';
 
 /** Same rules as api/src/contracts/v1/shared/fields.ts, with French messages. */
@@ -12,22 +13,27 @@ export const emailField = z
 export const nameField = (label: string) =>
   z.string().trim().min(2, `${label} : 2 caractères minimum.`).max(50, `${label} : 50 caractères maximum.`);
 
-/** National number typed by the user; combined with the dial code before sending. */
-export const nationalPhoneField = z
-  .string()
-  .trim()
-  .min(1, 'Le numéro de portable est requis.')
-  .refine((v) => /^\d{6,14}$/.test(v.replace(/\D/g, '').replace(/^0+/, '')), 'Numéro de portable invalide.');
+/** Checks `phone` (national number) against the country picked in `phoneCountry`. */
+export function phoneSchema(v: { phone: string; phoneCountry: string }, ctx: z.RefinementCtx) {
+  if (!v.phone.trim()) {
+    ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Le numéro de portable est requis.' });
+    return;
+  }
+  const country = getCountryByCca2(v.phoneCountry);
+  if (!country || !isValidPhoneNumber(v.phone, country)) {
+    ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Numéro de portable invalide.' });
+  }
+}
 
 export const otpField = z.string().regex(/^\d{6}$/, 'Le code doit contenir 6 chiffres.');
 
 /** Each rule is also displayed live by the password strength meter. */
 export const PASSWORD_RULES = [
-  { id: 'length', label: '8 caractères min.', test: (v: string) => v.length >= 8 },
-  { id: 'upper', label: 'Une majuscule', test: (v: string) => /[A-Z]/.test(v) },
-  { id: 'lower', label: 'Une minuscule', test: (v: string) => /[a-z]/.test(v) },
-  { id: 'digit', label: 'Un chiffre', test: (v: string) => /[0-9]/.test(v) },
-  { id: 'special', label: 'Un caractère spécial', test: (v: string) => /[^A-Za-z0-9]/.test(v) },
+  { id: 'length', label: '8 caractères', test: (v: string) => v.length >= 8 },
+  { id: 'upper', label: 'Majuscule', test: (v: string) => /[A-Z]/.test(v) },
+  { id: 'lower', label: 'Minuscule', test: (v: string) => /[a-z]/.test(v) },
+  { id: 'digit', label: 'Chiffre', test: (v: string) => /[0-9]/.test(v) },
+  { id: 'special', label: 'Caractère spécial', test: (v: string) => /[^A-Za-z0-9]/.test(v) },
 ] as const;
 
 export const strongPasswordField = z

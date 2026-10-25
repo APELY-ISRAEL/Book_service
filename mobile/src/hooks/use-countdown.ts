@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** Seconds countdown, e.g. the delay before an OTP can be resent. */
 export function useCountdown(initialSeconds: number) {
   const [remaining, setRemaining] = useState(initialSeconds);
 

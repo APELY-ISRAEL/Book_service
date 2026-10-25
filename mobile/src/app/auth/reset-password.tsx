@@ -2,46 +2,32 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 // API — import { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { AuthHeader } from '@/components/auth/auth-header';
 import { PasswordStrength } from '@/components/auth/password-strength';
-import { ResendCodeButton } from '@/components/auth/resend-code-button';
 import { FormPasswordField } from '@/components/form/form-password-field';
-import { AppText } from '@/components/ui/app-text';
+// API — import { FormBanner } from '@/components/form/form-layout';
+import { FormBody, FormFooter } from '@/components/form/form-layout';
 import { Button } from '@/components/ui/button';
 import { InfoBanner } from '@/components/ui/info-banner';
-import { OtpInput } from '@/components/ui/otp-input';
 import { Screen } from '@/components/ui/screen';
 // API — import { authService } from '@/services/auth.service';
-import { formScreenStyles as form } from '@/styles/screens/auth/form-screen.styles';
 // API — import { getErrorMessage } from '@/utils/api-error-message';
-import { maskEmail } from '@/utils/mask';
 import { resetPasswordSchema, type ResetPasswordForm } from '@/validation/auth.schemas';
 
-/** Forgot password, step 2: e-mailed code + new password (not in the mockups, required by the API). */
+/** Forgot password, step 3: new password, sent with the code checked on the OTP screen. */
 export default function ResetPasswordScreen() {
-  const { email = '' } = useLocalSearchParams<{ email: string }>();
+  const { email = '', code = '' } = useLocalSearchParams<{ email: string; code: string }>();
   // API — const [serverError, setServerError] = useState<string | null>(null);
 
   const { control, handleSubmit, formState } = useForm<ResetPasswordForm>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { code: '', newPassword: '', confirmPassword: '' },
+    defaultValues: { newPassword: '', confirmPassword: '' },
   });
   const newPassword = useWatch({ control, name: 'newPassword' });
 
-  const resend = async () => {
-    // API —
-    // setServerError(null);
-    // try {
-    //   await authService.resendOtp(email, 'forgot_password');
-    // } catch (error) {
-    //   setServerError(getErrorMessage(error));
-    // }
-  };
-
-  const onSubmit = handleSubmit(async () => {
+  const onSubmit = handleSubmit(async ({ newPassword }) => {
     // API —
     // setServerError(null);
     // try {
@@ -58,32 +44,17 @@ export default function ResetPasswordScreen() {
       <AuthHeader
         icon={ShieldCheck}
         title="Nouveau mot de passe"
-        subtitle={
-          <>
-            Saisissez le code envoyé à <AppText variant="bodyStrong">{maskEmail(email)}</AppText>, puis choisissez
-            un nouveau mot de passe.
-          </>
-        }
+        subtitle="Choisissez un nouveau mot de passe pour votre compte."
         backFallback="/auth/email"
       />
 
       {/* API — {serverError && (
-        <InfoBanner tone="error" style={form.banner}>
+        <FormBanner tone="error">
           {serverError}
-        </InfoBanner>
+        </FormBanner>
       )} */}
 
-      <View style={form.form}>
-        <AppText variant="label">Code de réinitialisation</AppText>
-        <Controller
-          control={control}
-          name="code"
-          render={({ field, fieldState }) => (
-            <OtpInput value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
-          )}
-        />
-        <ResendCodeButton onResend={resend} />
-
+      <FormBody>
         <FormPasswordField
           control={control}
           name="newPassword"
@@ -104,11 +75,11 @@ export default function ResetPasswordScreen() {
         />
 
         <InfoBanner tone="outline">Par sécurité, vous serez déconnecté de tous vos appareils.</InfoBanner>
-      </View>
+      </FormBody>
 
-      <View style={form.footer}>
+      <FormFooter>
         <Button title="Mettre à jour le mot de passe" loading={formState.isSubmitting} onPress={() => onSubmit()} />
-      </View>
+      </FormFooter>
     </Screen>
   );
 }

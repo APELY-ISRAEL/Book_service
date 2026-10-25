@@ -1,55 +1,71 @@
-import { Phone } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { useController, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
+import PhoneInput, { getCountryByCca2 } from 'rn-international-phone-number';
 
 import { AppText } from '@/components/ui/app-text';
-import { CountryPicker } from '@/components/ui/country-picker';
 import { FieldMessage } from '@/components/ui/field-message';
-import { TextField } from '@/components/ui/text-field';
-import { DEFAULT_COUNTRY, DIAL_COUNTRIES } from '@/constants/countries';
+import { AppColors } from '@/constants/colors';
+import { Radius, Sizes } from '@/constants/layout';
+import { TextVariants } from '@/constants/typography';
 
 interface FormPhoneFieldProps<T extends FieldValues> {
   control: Control<T>;
-  /** Field holding the national number. */
+  /** Field holding the national number, as formatted by the input. */
   name: FieldPath<T>;
-  /** Field holding the dial code (`+33`). */
-  dialCodeName: FieldPath<T>;
+  /** Field holding the country ISO code (`FR`). */
+  countryName: FieldPath<T>;
   label?: string;
   hint?: string;
 }
 
-export function FormPhoneField<T extends FieldValues>({ control, name, dialCodeName, label, hint }: FormPhoneFieldProps<T>) {
+export function FormPhoneField<T extends FieldValues>({ control, name, countryName, label, hint }: FormPhoneFieldProps<T>) {
+  const [focused, setFocused] = useState(false);
   const {
     field: { ref, value, onChange, onBlur },
     fieldState,
   } = useController({ control, name });
   const {
-    field: { value: dialCode, onChange: onDialCodeChange },
-  } = useController({ control, name: dialCodeName });
+    field: { value: cca2, onChange: onCountryChange },
+  } = useController({ control, name: countryName });
   const error = fieldState.error?.message;
-  const country = DIAL_COUNTRIES.find((c) => c.dial === dialCode) ?? DEFAULT_COUNTRY;
+  const country = useMemo(() => getCountryByCca2(cca2) ?? null, [cca2]);
 
   return (
     <View style={styles.container}>
       {label && <AppText variant="label">{label}</AppText>}
-      <View style={styles.row}>
-        <CountryPicker value={country} onChange={(c) => onDialCodeChange(c.dial)} />
-        <TextField
-          ref={ref}
-          icon={Phone}
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          textContentType="telephoneNumber"
-          placeholder={country.example}
-          containerStyle={styles.number}
-          accessibilityLabel={label}
-          value={value ?? ''}
-          onChangeText={onChange}
-          onBlur={onBlur}
-          // The message goes under the whole row, not under the number only.
-          invalid={!!error}
-        />
-      </View>
+      <PhoneInput
+        ref={ref}
+        language="fra"
+        placeholderType="number"
+        value={value ?? ''}
+        onChangePhoneNumber={onChange}
+        country={country}
+        onChangeCountry={(c) => onCountryChange(c.cca2)}
+        modalSearchInputPlaceholder="Rechercher un pays"
+        modalNotFoundCountryMessage="Aucun pays trouvé"
+        modalSearchInputSelectionColor={AppColors.primary}
+        modalSearchInputFocusedBorderColor={AppColors.borderFocus}
+        phoneInputPlaceholderTextColor={AppColors.placeholder}
+        phoneInputSelectionColor={AppColors.primary}
+        phoneInputStyles={{
+          container: [styles.field, focused && styles.focused, !!error && styles.invalid],
+          flagContainer: styles.flagContainer,
+          caret: styles.caret,
+          divider: styles.divider,
+          callingCode: styles.callingCode,
+          input: styles.input,
+        }}
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        accessibilityLabelPhoneInput={label}
+        accessibilityLabelCountriesButton="Choisir le pays"
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          onBlur();
+        }}
+      />
       <FieldMessage error={error} hint={hint} />
     </View>
   );
@@ -59,12 +75,38 @@ const styles = StyleSheet.create({
   container: {
     gap: 6,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
+  field: {
+    height: Sizes.input,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: AppColors.borderInput,
+    backgroundColor: AppColors.surface,
+    overflow: 'hidden',
   },
-  number: {
-    flex: 1,
+  focused: {
+    borderColor: AppColors.borderFocus,
+    boxShadow: `0 0 0 3px ${AppColors.focusRing}`,
+  },
+  invalid: {
+    borderColor: AppColors.error,
+  },
+  flagContainer: {
+    backgroundColor: AppColors.surfaceSelected,
+    borderTopLeftRadius: 0,
+    borderBottomLeftRadius: 0,
+  },
+  caret: {
+    color: AppColors.textMuted,
+  },
+  divider: {
+    backgroundColor: AppColors.divider,
+  },
+  callingCode: {
+    ...TextVariants.input,
+    color: AppColors.text,
+  },
+  input: {
+    ...TextVariants.input,
+    color: AppColors.text,
   },
 });

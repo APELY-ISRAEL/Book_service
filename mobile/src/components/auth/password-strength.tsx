@@ -1,14 +1,13 @@
 import { Check, Circle } from 'lucide-react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppColors } from '@/constants/colors';
-import { passwordStrengthStyles as styles } from '@/styles/auth/password-strength.styles';
+import { Radius } from '@/constants/layout';
 import { PASSWORD_RULES } from '@/validation/fields';
 
 const STRENGTH_LABELS = ['Très faible', 'Très faible', 'Faible', 'Moyen', 'Bon', 'Robuste'];
 
-/** Live meter: one segment and one chip per API password rule. */
 export function PasswordStrength({ password }: { password: string }) {
   const results = PASSWORD_RULES.map((rule) => ({ ...rule, ok: rule.test(password) }));
   const score = results.filter((r) => r.ok).length;
@@ -37,9 +36,9 @@ export function PasswordStrength({ password }: { password: string }) {
             style={[styles.chip, r.ok && styles.chipOk]}
             accessibilityLabel={`${r.label} : ${r.ok ? 'respecté' : 'non respecté'}`}>
             {r.ok ? (
-              <Check size={14} strokeWidth={3} color={AppColors.primary} />
+              <Check size={12} strokeWidth={3} color={AppColors.primary} />
             ) : (
-              <Circle size={14} color={AppColors.textMuted} />
+              <Circle size={12} color={AppColors.textMuted} />
             )}
             <AppText variant="caption" color={r.ok ? 'text' : 'textMuted'}>
               {r.label}
@@ -50,3 +49,46 @@ export function PasswordStrength({ password }: { password: string }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    gap: 8,
+  },
+  segments: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  segment: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: AppColors.divider,
+  },
+  segmentOn: {
+    backgroundColor: AppColors.primary,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  criteria: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 26,
+    paddingHorizontal: 8,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    backgroundColor: AppColors.surface,
+  },
+  chipOk: {
+    borderColor: AppColors.surfaceSelected,
+    backgroundColor: AppColors.surfaceSelected,
+  },
+});

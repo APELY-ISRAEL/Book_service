@@ -8,9 +8,10 @@ export const unstable_settings = { initialRouteName: 'welcome' };
 export default function AuthLayout() {
   // API — a signed-in user skips the auth screens.
   // const { isAuthenticated } = useAuth();
-  // if (isAuthenticated) return <Redirect href="/home" />;
+  // if (isAuthenticated) return <Redirect href="/client/explore" />;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: AppColors.background } }} />
+    <Stack 
+    screenOptions={{ headerShown: false, contentStyle: { backgroundColor: AppColors.background } }} />
   );
 }

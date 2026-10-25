@@ -3,16 +3,16 @@ import { router } from 'expo-router';
 import { ArrowLeft, ArrowRight, KeyRound, Mail } from 'lucide-react-native';
 // API — import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { View } from 'react-native';
 
 import { AuthHeader } from '@/components/auth/auth-header';
 import { FormTextField } from '@/components/form/form-text-field';
 import { AppText } from '@/components/ui/app-text';
+// API — import { FormBanner } from '@/components/form/form-layout';
+import { FormBody, FormFooter } from '@/components/form/form-layout';
 import { Button } from '@/components/ui/button';
 import { InfoBanner } from '@/components/ui/info-banner';
 import { Screen } from '@/components/ui/screen';
 // API — import { authService } from '@/services/auth.service';
-import { formScreenStyles as form } from '@/styles/screens/auth/form-screen.styles';
 // API — import { getErrorMessage } from '@/utils/api-error-message';
 import { forgotPasswordSchema, type ForgotPasswordForm } from '@/validation/auth.schemas';
 
@@ -31,11 +31,11 @@ export default function ForgotPasswordEmailScreen() {
     // try {
     //   // Always succeeds for an unknown address too: the API does not reveal accounts.
     //   await authService.forgotPassword(email);
-    //   router.push({ pathname: '/auth/reset-password', params: { email } });
+    //   router.push({ pathname: '/auth/otp', params: { email, purpose: 'reset' } });
     // } catch (error) {
     //   setServerError(getErrorMessage(error));
     // }
-    router.push({ pathname: '/auth/reset-password', params: { email } });
+    router.push({ pathname: '/auth/otp', params: { email, purpose: 'reset' } });
   });
 
   return (
@@ -49,12 +49,12 @@ export default function ForgotPasswordEmailScreen() {
       />
 
       {/* API — {serverError && (
-        <InfoBanner tone="error" style={form.banner}>
+        <FormBanner tone="error">
           {serverError}
-        </InfoBanner>
+        </FormBanner>
       )} */}
 
-      <View style={form.form}>
+      <FormBody>
         <FormTextField
           control={control}
           name="email"
@@ -73,9 +73,9 @@ export default function ForgotPasswordEmailScreen() {
           Rien reçu au bout de quelques minutes ? Pensez à vérifier votre dossier de{' '}
           <AppText variant="label">courriers indésirables</AppText> avant de renouveler la demande.
         </InfoBanner>
-      </View>
+      </FormBody>
 
-      <View style={form.footer}>
+      <FormFooter>
         <Button
           title="Recevoir le code par e-mail"
           iconRight={ArrowRight}
@@ -83,7 +83,7 @@ export default function ForgotPasswordEmailScreen() {
           onPress={() => onSubmit()}
         />
         <Button variant="ghost" title="Retour à la connexion" iconLeft={ArrowLeft} onPress={() => router.back()} />
-      </View>
+      </FormFooter>
     </Screen>
   );
 }

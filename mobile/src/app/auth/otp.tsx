@@ -1,28 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import { MailCheck, ShieldCheck } from 'lucide-react-native';
+import { MailCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, View } from 'react-native';
 
 import { AuthHeader } from '@/components/auth/auth-header';
-import { ResendCodeButton } from '@/components/auth/resend-code-button';
-import { AppText } from '@/components/ui/app-text';
+import { OtpExpiryNotice } from '@/components/auth/otp-expiry-notice';
+import { OtpRecipient } from '@/components/auth/otp-recipient';
+import { OtpResend } from '@/components/auth/otp-resend';
+import { FormBanner, FormFooter } from '@/components/form/form-layout';
 import { Button } from '@/components/ui/button';
-import { InfoBanner } from '@/components/ui/info-banner';
 import { OtpInput } from '@/components/ui/otp-input';
 import { Screen } from '@/components/ui/screen';
-import { OTP_TTL_MINUTES } from '@/constants/app';
 // API — import { authService } from '@/services/auth.service';
-import { formScreenStyles as form } from '@/styles/screens/auth/form-screen.styles';
-import { otpStyles as styles } from '@/styles/screens/auth/otp.styles';
 // API — import { getErrorMessage } from '@/utils/api-error-message';
-import { maskEmail } from '@/utils/mask';
 import { otpSchema, type OtpForm } from '@/validation/auth.schemas';
 
-/** Account activation: the API e-mails a 6-digit code after signup. */
+/**
+ * 6-digit code e-mailed by the API, for two purposes:
+ * - `register` (default): activates the account after signup;
+ * - `reset`: forgot password, the code is passed on to the new password screen.
+ */
 export default function OtpScreen() {
-  const { email = '' } = useLocalSearchParams<{ email: string }>();
+  const { email = '', purpose = 'register' } = useLocalSearchParams<{ email: string; purpose?: 'register' | 'reset' }>();
+  const isReset = purpose === 'reset';
   // API — const [serverError, setServerError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
 
@@ -31,7 +32,12 @@ export default function OtpScreen() {
     defaultValues: { code: '' },
   });
 
-  const onSubmit = handleSubmit(async () => {
+  const onSubmit = handleSubmit(async ({ code }) => {
+    // The API has no route to check a reset code alone: it is sent with the new password.
+    if (isReset) {
+      router.push({ pathname: '/auth/reset-password', params: { email, code } });
+      return;
+    }
     // API —
     // setServerError(null);
     // try {
@@ -47,7 +53,7 @@ export default function OtpScreen() {
     // API —
     // setServerError(null);
     // try {
-    //   await authService.resendOtp(email, 'register');
+    //   await authService.resendOtp(email, isReset ? 'forgot_password' : 'register');
     //   setResent(true);
     // } catch (error) {
     //   setServerError(getErrorMessage(error));
@@ -59,29 +65,20 @@ export default function OtpScreen() {
     <Screen>
       <AuthHeader
         icon={MailCheck}
-        title="Vérifiez votre e-mail"
+        title={isReset ? 'Code de réinitialisation' : 'Vérifiez votre e-mail'}
         subtitle="Nous avons envoyé un code à 6 chiffres à l'adresse suivante :"
-        backFallback="/auth/register"
-        backLabel="Retour à la création de compte"
+        backFallback={isReset ? '/auth/email' : '/auth/register'}
+        backLabel={isReset ? 'Retour' : 'Retour à la création de compte'}
       />
 
-      <View style={styles.recipient}>
-        <AppText variant="title" style={styles.recipientText} numberOfLines={1}>
-          {maskEmail(email)}
-        </AppText>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()}>
-          <AppText variant="label" color="link">
-            Modifier
-          </AppText>
-        </Pressable>
-      </View>
+      <OtpRecipient email={email} />
 
       {/* API — {serverError && (
-        <InfoBanner tone="error" style={form.banner}>
+        <FormBanner tone="error">
           {serverError}
-        </InfoBanner>
+        </FormBanner>
       )} */}
-      {resent && <InfoBanner style={form.banner}>Un nouveau code vient de vous être envoyé.</InfoBanner>}
+      {resent && <FormBanner>Un nouveau code vient de vous être envoyé.</FormBanner>}
 
       <Controller
         control={control}
@@ -96,21 +93,12 @@ export default function OtpScreen() {
         )}
       />
 
-      <View style={styles.resend}>
-        <AppText variant="small" color="textMuted">
-          Vous n&apos;avez rien reçu ? Pensez à vérifier vos courriers indésirables.
-        </AppText>
-        <ResendCodeButton onResend={resend} />
-      </View>
+      <OtpResend onResend={resend} />
+      <OtpExpiryNotice />
 
-      <InfoBanner icon={ShieldCheck} style={styles.notice}>
-        Pour votre sécurité, ce code expire au bout de{' '}
-        <AppText variant="label">{OTP_TTL_MINUTES} minutes</AppText>. Ne le communiquez à personne.
-      </InfoBanner>
-
-      <View style={form.footer}>
+      <FormFooter>
         <Button title="Vérifier le code" loading={formState.isSubmitting} onPress={() => onSubmit()} />
-      </View>
+      </FormFooter>
     </Screen>
   );
 }

@@ -3,21 +3,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 // API — import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { View } from 'react-native';
 
 import { AuthHeader } from '@/components/auth/auth-header';
 import { AuthSwitchLink } from '@/components/auth/auth-switch-link';
-import { FormCheckbox } from '@/components/form/form-checkbox';
+import { LoginOptions } from '@/components/auth/login-options';
+import { FormBanner, FormBody, FormFooter } from '@/components/form/form-layout';
 import { FormPasswordField } from '@/components/form/form-password-field';
 import { FormTextField } from '@/components/form/form-text-field';
 import { Button } from '@/components/ui/button';
-import { InfoBanner } from '@/components/ui/info-banner';
 import { Screen } from '@/components/ui/screen';
-import { TextLink } from '@/components/ui/text-link';
 // API — import { useAuth } from '@/hooks/use-auth';
 // API — import { authService } from '@/services/auth.service';
-import { formScreenStyles as form } from '@/styles/screens/auth/form-screen.styles';
-import { loginStyles as styles } from '@/styles/screens/auth/login.styles';
 // API — import { getErrorMessage, isAccountNotActivated } from '@/utils/api-error-message';
 import { loginSchema, type LoginForm } from '@/validation/auth.schemas';
 
@@ -43,7 +39,7 @@ export default function LoginScreen() {
     // setServerError(null);
     // try {
     //   await signIn({ email, password }, { remember });
-    //   router.replace('/home');
+    //   router.replace('/client/explore');
     // } catch (error) {
     //   if (isAccountNotActivated(error)) {
     //     // Send a fresh code and let the user finish the activation.
@@ -53,7 +49,7 @@ export default function LoginScreen() {
     //   }
     //   setServerError(getErrorMessage(error));
     // }
-    router.replace('/home');
+    router.replace('/client/explore');
   });
 
   return (
@@ -65,14 +61,14 @@ export default function LoginScreen() {
         backLabel="Retour à l'accueil"
       />
 
-      {params.notice && <InfoBanner style={form.banner}>{NOTICES[params.notice]}</InfoBanner>}
+      {params.notice && <FormBanner>{NOTICES[params.notice]}</FormBanner>}
       {/* API — {serverError && (
-        <InfoBanner tone="error" style={form.banner}>
+        <FormBanner tone="error">
           {serverError}
-        </InfoBanner>
+        </FormBanner>
       )} */}
 
-      <View style={form.form}>
+      <FormBody>
         <FormTextField
           control={control}
           name="email"
@@ -96,21 +92,14 @@ export default function LoginScreen() {
           onSubmitEditing={() => onSubmit()}
         />
 
-        <View style={styles.options}>
-          <View style={styles.remember}>
-            <FormCheckbox control={control} name="remember" label="Se souvenir de moi" />
-          </View>
-          <TextLink href="/auth/email" variant="label">
-            Mot de passe oublié ?
-          </TextLink>
-        </View>
+        <LoginOptions control={control} />
 
-        <Button title="Se connecter" loading={formState.isSubmitting} onPress={() => onSubmit()} style={styles.submit} />
-      </View>
+        <Button title="Se connecter" loading={formState.isSubmitting} onPress={() => onSubmit()} />
+      </FormBody>
 
-      <View style={form.footer}>
+      <FormFooter>
         <AuthSwitchLink question="Pas encore de compte ?" action="Créer un compte" href="/auth/register" />
-      </View>
+      </FormFooter>
     </Screen>
   );
 }

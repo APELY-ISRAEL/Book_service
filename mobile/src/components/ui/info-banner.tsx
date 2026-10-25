@@ -1,15 +1,15 @@
 import { CircleAlert, Info, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppColors } from '@/constants/colors';
-import { infoBannerStyles as styles } from '@/styles/ui/info-banner.styles';
+import { Radius } from '@/constants/layout';
 
 import { AppText } from './app-text';
 
 type BannerTone = 'soft' | 'outline' | 'error';
 
-interface InfoBannerProps {
+export interface InfoBannerProps {
   children: ReactNode;
   tone?: BannerTone;
   icon?: LucideIcon;
@@ -32,3 +32,28 @@ export function InfoBanner({ children, tone = 'soft', icon, style }: InfoBannerP
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: Radius.lg,
+  },
+  soft: {
+    backgroundColor: AppColors.surfaceSelected,
+  },
+  outline: {
+    backgroundColor: AppColors.surface,
+    borderWidth: 1,
+    borderColor: AppColors.divider,
+  },
+  error: {
+    backgroundColor: AppColors.errorSoft,
+  },
+  text: {
+    flex: 1,
+  },
+});
