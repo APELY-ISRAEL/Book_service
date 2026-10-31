@@ -8,6 +8,13 @@
       "when": 1792520068804,
       "tag": "0000_daffy_franklin_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793470853997,
+      "tag": "0001_neat_wither",
+      "breakpoints": true
     }
   ]
 }
