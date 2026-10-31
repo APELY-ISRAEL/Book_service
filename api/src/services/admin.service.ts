@@ -25,10 +25,10 @@ export class AdminError extends AppError {}
 
 const ACTIVATION_TTL_HOURS = 72;
 const RESET_TTL_HOURS = 1;
-const ADMIN_APP_URL = process.env.ADMIN_APP_URL ?? 'http://localhost:5173';
+const ADMIN_APP_URL = process.env.ADMIN_APP_URL || 'http://localhost:5173';
 /** Same lifetime as the admin JWT (signAdminToken). */
 const SESSION_TTL_HOURS = 24;
-const TOTP_ISSUER = process.env.TOTP_ISSUER ?? 'Sérénité RDV';
+const TOTP_ISSUER = process.env.TOTP_ISSUER || 'Sérénité RDV';
 
 /** Where a login comes from, shown in « Sessions ouvertes ». */
 export interface LoginContext {
@@ -173,7 +173,8 @@ export class AdminService {
     return toAdminView(await this.requireAdmin(id));
   }
 
-  async create(input: CreateAdminInput): Promise<AdminView> {
+  /** Outside production, the activation token/link are returned too (tests without email). */
+  async create(input: CreateAdminInput): Promise<AdminView & { activationToken?: string; activationLink?: string }> {
     await this.assertUnique(input);
 
     const now = new Date();
@@ -193,8 +194,9 @@ export class AdminService {
       createdAt: now,
       updatedAt: now,
     });
-    await this.issueToken(admin, 'activation');
-    return toAdminView(admin);
+    const { raw, link } = await this.issueToken(admin, 'activation');
+    const view = toAdminView(admin);
+    return process.env.NODE_ENV === 'production' ? view : { ...view, activationToken: raw, activationLink: link };
   }
 
   async update(actorId: string, id: string, input: UpdateAdminInput): Promise<AdminView> {
@@ -247,7 +249,7 @@ export class AdminService {
     }
   }
 
-  private async issueToken(admin: AdminEntity, purpose: AdminTokenPurpose): Promise<void> {
+  private async issueToken(admin: AdminEntity, purpose: AdminTokenPurpose): Promise<{ raw: string; link: string }> {
     await this.tokenRepo.invalidateAll(admin.id, purpose);
 
     const { raw, hash } = generateToken();
@@ -263,10 +265,12 @@ export class AdminService {
     });
 
     const path = purpose === 'activation' ? 'activate' : 'reset-password';
-    const props = { firstName: admin.firstName, link: `${ADMIN_APP_URL}/${path}?token=${encodeURIComponent(raw)}`, expiresInHours: ttlHours };
+    const link = `${ADMIN_APP_URL}/${path}?token=${encodeURIComponent(raw)}`;
+    const props = { firstName: admin.firstName, link, expiresInHours: ttlHours };
     await sendMail(purpose === 'activation'
       ? { to: admin.email, subject: 'Votre accès à la console administrateur', react: createElement(AdminActivationEmail, props) }
       : { to: admin.email, subject: 'Réinitialisez votre mot de passe administrateur', react: createElement(AdminResetPasswordEmail, props) });
+    return { raw, link };
   }
 
   private async consumeToken(rawToken: string, purpose: AdminTokenPurpose): Promise<AdminEntity> {

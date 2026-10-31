@@ -8,6 +8,7 @@ import {
   AdminTwoFactorSetupResponse,
   ChangeAdminPasswordRequest,
   CreateAdminRequest,
+  CreatedAdminResponse,
   DisableAdminTwoFactorRequest,
   EnableAdminTwoFactorRequest,
   ForgotAdminPasswordRequest,
@@ -175,8 +176,8 @@ export async function adminController(app: FastifyInstance) {
   app.post('/admin/admins', {
     onRequest: superAdminOnly,
     config: {
-      zodSchema: { body: CreateAdminRequest, response: AdminResponse },
-      apiDocs: { successStatus: 201, summary: 'Invite an admin (activation link sent by email)', errors: [400, 401, 403, 409] },
+      zodSchema: { body: CreateAdminRequest, response: CreatedAdminResponse },
+      apiDocs: { successStatus: 201, summary: 'Invite an admin (activation link sent by email; also returned outside production)', errors: [400, 401, 403, 409] },
     },
   }, async (req, reply) => {
     return reply.code(201).send(await service.create(req.body as CreateAdminInput));

@@ -1,7 +1,7 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import type { AdminRole } from '../contracts/v1/admin/index.js';
 
 const DEVELOPMENT_ADMIN_JWT_SECRET = 'i-booking-admin-secret-change-in-production';
@@ -41,6 +41,9 @@ export function signAdminToken(payload: Omit<AdminJwtPayload, 'iss'>): string {
     algorithm: 'HS256',
     audience: ADMIN_JWT_AUDIENCE,
     expiresIn: '24h',
+    // Unique per login: two logins in the same second would otherwise sign the
+    // same token, and admin_sessions stores one row per token hash.
+    jwtid: randomUUID(),
   });
 }
 
@@ -122,7 +125,7 @@ function getAdminJwtSecret(): string {
     throw new Error('ADMIN_JWT_SECRET must be configured with at least 32 characters in production');
   }
 
-  return configured ?? DEVELOPMENT_ADMIN_JWT_SECRET;
+  return configured || DEVELOPMENT_ADMIN_JWT_SECRET;
 }
 
 export async function superAdminGuard(request: FastifyRequest, reply: FastifyReply) {

@@ -26,4 +26,5 @@ function pgErrorCode(err: unknown): string | undefined {
 }
 
 export const isUniqueViolation = (err: unknown) => pgErrorCode(err) === '23505';
-export const isForeignKeyViolation = (err: unknown) => pgErrorCode(err) === '23503';
+// 23503: foreign_key_violation; 23001: restrict_violation (ON DELETE RESTRICT).
+export const isForeignKeyViolation = (err: unknown) => ['23503', '23001'].includes(pgErrorCode(err) ?? '');

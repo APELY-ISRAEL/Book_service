@@ -32,6 +32,7 @@ export type {
 export {
   AdminRoleSchema,
   AdminResponse,
+  CreatedAdminResponse,
   AdminAuthResponse,
   AdminTwoFactorSetupResponse,
   PaginatedAdminsResponse,
@@ -39,6 +40,7 @@ export {
 export type {
   AdminRole,
   AdminResponseType,
+  CreatedAdminResponseType,
   AdminAuthResponseType,
   AdminTwoFactorSetupResponseType,
   PaginatedAdminsResponseType,

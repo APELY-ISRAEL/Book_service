@@ -44,7 +44,7 @@ assertUserAuthConfig();
 assertAdminAuthConfig();
 
 const app = Fastify({
-  logger: { level: process.env.LOG_LEVEL ?? 'info' },
+  logger: { level: process.env.LOG_LEVEL || 'info' },
 });
 
 // ── Plugins ──
@@ -116,8 +116,8 @@ await app.register(platformSettingsController);
 
 // ── Start / stop ──
 
-const port = Number(process.env.PORT ?? 3000);
-const host = process.env.HOST ?? '0.0.0.0';
+const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || '0.0.0.0';
 
 try {
   await app.listen({ port, host });

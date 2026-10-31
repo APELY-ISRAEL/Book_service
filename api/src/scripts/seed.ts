@@ -36,8 +36,8 @@ async function seedPlatformSettings() {
   }
 
   await db.insert(platformSettings).values({
-    name: process.env.SEED_PLATFORM_NAME ?? 'Sérénité RDV',
-    supportEmail: (process.env.SEED_SUPPORT_EMAIL ?? process.env.SEED_ADMIN_EMAIL ?? 'support@serenite-rdv.fr').toLowerCase(),
+    name: process.env.SEED_PLATFORM_NAME || 'Sérénité RDV',
+    supportEmail: (process.env.SEED_SUPPORT_EMAIL || process.env.SEED_ADMIN_EMAIL || 'support@serenite-rdv.fr').toLowerCase(),
   });
   console.info('[seed] Platform settings created');
 }
@@ -58,8 +58,8 @@ async function createAdmin(role: AdminRole, prefix: 'SEED_ADMIN' | 'SEED_STANDAR
     id: randomUUID(),
     email,
     passwordHash: await hashPassword(password),
-    firstName: process.env[`${prefix}_FIRST_NAME`] ?? (role === 'super_admin' ? 'Super' : 'Admin'),
-    lastName: process.env[`${prefix}_LAST_NAME`] ?? 'Admin',
+    firstName: process.env[`${prefix}_FIRST_NAME`] || (role === 'super_admin' ? 'Super' : 'Admin'),
+    lastName: process.env[`${prefix}_LAST_NAME`] || 'Admin',
     role,
     isActive: true,
     createdAt: now,

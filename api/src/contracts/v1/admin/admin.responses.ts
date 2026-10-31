@@ -13,6 +13,7 @@ export type AdminRole = z.infer<typeof AdminRoleSchema>;
 // no hand-written mapper needed.
 
 export const AdminResponse = z.object({
+  token: z.string().optional(),
   id: z.string().uuid(),
   email: z.string().email(),
   phoneNumber: z.string().nullable(),
@@ -25,6 +26,17 @@ export const AdminResponse = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+// ── Created Admin Response ──
+// POST /admin/admins. Outside production only, the activation token and link
+// are returned too, so the flow can be tested without receiving the email.
+
+export const CreatedAdminResponse = AdminResponse.extend({
+  activationToken: z.string().optional(),
+  activationLink: z.string().optional(),
+});
+
+export type CreatedAdminResponseType = z.infer<typeof CreatedAdminResponse>;
 
 // ── Admin Auth Response ──
 

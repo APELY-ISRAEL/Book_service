@@ -11,7 +11,7 @@ import { nextStaffColor, type StaffMemberView } from './staff-member.service.js'
 export class StaffInvitationError extends AppError {}
 
 const INVITATION_TTL_DAYS = 7;
-const OWNER_APP_URL = process.env.OWNER_APP_URL ?? 'http://localhost:5174';
+const OWNER_APP_URL = process.env.OWNER_APP_URL || 'http://localhost:5174';
 
 /**
  * Invite a professional by email. The raw token is only in the email; accepting

@@ -5,7 +5,7 @@ import type { DayOfWeek } from '../entities/index.js';
 // timezone, while bookings are UTC timestamps. All shops are assumed to be in
 // SHOP_TIMEZONE (default Europe/Paris, matching the default country "France").
 
-export const SHOP_TIMEZONE = process.env.SHOP_TIMEZONE ?? 'Europe/Paris';
+export const SHOP_TIMEZONE = process.env.SHOP_TIMEZONE || 'Europe/Paris';
 
 const DAYS: DayOfWeek[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 

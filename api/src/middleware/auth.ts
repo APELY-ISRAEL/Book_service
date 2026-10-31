@@ -105,5 +105,5 @@ function getJwtSecret(): string {
     throw new Error('JWT_SECRET must be configured with at least 32 characters in production');
   }
 
-  return configured ?? DEVELOPMENT_JWT_SECRET;
+  return configured || DEVELOPMENT_JWT_SECRET;
 }

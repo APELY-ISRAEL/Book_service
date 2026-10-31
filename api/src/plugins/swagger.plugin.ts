@@ -152,6 +152,13 @@ async function swaggerPlugin(fastify: FastifyInstance) {
       }
       out.response = responses;
 
+      // Routes behind authGuard / adminAuthGuard need the bearer token: without
+      // `security`, Swagger UI never sends the token set with "Authorize".
+      const hooks = [route?.onRequest ?? []].flat(2) as { name?: string }[];
+      if (hooks.some((hook) => hook?.name === 'authGuard' || hook?.name === 'adminAuthGuard')) {
+        out.security = [{ bearerAuth: [] }];
+      }
+
       if (docs?.summary) out.summary = docs.summary;
       if (docs?.description) out.description = docs.description;
 
@@ -159,9 +166,10 @@ async function swaggerPlugin(fastify: FastifyInstance) {
       // /health is exempt from the api-version requirement — don't document it there.
       out.querystring = url === '/health' ? baseQuery : withApiVersion(baseQuery);
 
-      // Group operations in the UI by their top-level path segment.
-      const segment = url.split('/').filter(Boolean)[0];
-      if (segment) out.tags = [segment];
+      // Group operations in the UI by their top-level path segment; admin routes
+      // by their second one too ("admin/categories"), else "admin" holds everything.
+      const [segment, sub] = url.split('/').filter(Boolean);
+      if (segment) out.tags = [segment === 'admin' && sub && !sub.startsWith(':') ? `admin/${sub}` : segment];
 
       // Normalize the "/" collection route (registered as "/prefix/") to a
       // clean "/prefix" — Fastify serves both, so Try-it-out still works.

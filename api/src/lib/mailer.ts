@@ -16,7 +16,7 @@ export interface MailMessage {
   react: ReactElement;
 }
 
-const MAIL_FROM = process.env.MAIL_FROM ?? 'Sérénité RDV <onboarding@resend.dev>';
+const MAIL_FROM = process.env.MAIL_FROM || 'Sérénité RDV <onboarding@resend.dev>';
 const resend = process.env.EMAIL_KEY ? new Resend(process.env.EMAIL_KEY) : null;
 
 async function deliver(message: MailMessage): Promise<void> {

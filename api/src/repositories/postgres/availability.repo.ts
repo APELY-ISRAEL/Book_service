@@ -6,7 +6,7 @@ import { availabilitys } from '../../db/schema.js';
 import { firstOrNull, firstOrThrow } from './utils.js';
 
 // Weekday order for sorting (text column: alphabetical order would be wrong).
-const dayOrder = sql`array_position(array['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], ${availabilitys.dayOfWeek})`;
+const dayOrder = sql`array_position(array['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], ${availabilitys.dayOfWeek}::text)`;
 
 export class PgAvailabilityRepo implements IAvailabilityRepo {
   constructor(private db: Database) {}
