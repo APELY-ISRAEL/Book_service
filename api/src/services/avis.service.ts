@@ -1,12 +1,16 @@
-import type { AvisEntity, IAvisRepo, IBookingRepo, PaginatedResult, RatingSummary } from '../repositories/interfaces.js';
-import type { AvisListQueryInput, CreateAvisInput, UpdateAvisInput } from '../contracts/v1/avis/index.js';
+import type { AvisEntity, IAvisRepo, IBookingRepo, IShopRepo, PaginatedResult, RatingSummary } from '../repositories/interfaces.js';
+import type { AvisListQueryInput, CreateAvisInput, ReportAvisInput, UpdateAvisInput } from '../contracts/v1/avis/index.js';
 import { AppError } from '../lib/errors.js';
 
 export class AvisError extends AppError {}
 
-/** Reviews: one per COMPLETED booking, written by the booking's customer. */
+/**
+ * Reviews: one per COMPLETED booking, written by the booking's customer. The
+ * shop owner can report one; an admin then keeps or removes it (removed reviews
+ * are hidden from lists and ratings).
+ */
 export class AvisService {
-  constructor(private repo: IAvisRepo, private bookingRepo: IBookingRepo) {}
+  constructor(private repo: IAvisRepo, private bookingRepo: IBookingRepo, private shopRepo: IShopRepo) {}
 
   async list(query: AvisListQueryInput): Promise<PaginatedResult<AvisEntity>> {
     return this.repo.findAll(query);
@@ -49,6 +53,24 @@ export class AvisService {
   async delete(userId: string, id: string): Promise<void> {
     await this.requireAuthor(userId, id);
     await this.repo.delete(id);
+  }
+
+  /** The owner of the reviewed shop flags the review for the platform. */
+  async report(userId: string, id: string, input: ReportAvisInput): Promise<AvisEntity> {
+    const avis = await this.get(id);
+    const shopId = await this.bookingRepo.findShopId(avis.bookingId);
+    const shop = shopId ? await this.shopRepo.findById(shopId) : null;
+    if (!shop || shop.ownerId !== userId) throw new AvisError('You can only report reviews of your own shops', 403);
+    if (avis.moderationStatus === 'reported') throw new AvisError('This review is already reported', 409);
+    if (avis.moderationStatus) throw new AvisError('This review has already been moderated', 409);
+
+    const updated = await this.repo.update(id, {
+      moderationStatus: 'reported',
+      reportedAt: new Date(),
+      reportReason: input.reason,
+    });
+    if (!updated) throw new AvisError('Review not found', 404);
+    return updated;
   }
 
   private async requireAuthor(userId: string, id: string): Promise<AvisEntity> {

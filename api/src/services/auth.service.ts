@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
-import type { IOtpRepo, IRoleRepo, IUserRefreshSessionRepo, IUserRepo, OtpPurpose, UserProfile } from '../repositories/interfaces.js';
+import { createElement } from 'react';
+import type { IOtpRepo, IOwnerProfileRepo, IRoleRepo, IUserRefreshSessionRepo, IUserRepo, OtpPurpose, UserProfile } from '../repositories/interfaces.js';
 import type { CreateUserInput, LoginInput } from '../contracts/v1/index.js';
 import { getAccessTokenTtlSeconds, signToken } from '../middleware/auth.js';
 import { generateOtpCode, generateToken, safeEqualHex, sha256 } from '../lib/crypto.js';
 import { sendMail } from '../lib/mailer.js';
 import { AppError } from '../lib/errors.js';
+import { ForgotPasswordEmail } from '../functions/forgot-password-email.js';
+import { OtpFormEmail } from '../functions/otp-form-email.js';
 import { UserProfileMapper, type UserProfileView } from './user-profile.js';
 
 export class AuthError extends AppError {}
@@ -54,6 +57,7 @@ export class AuthService {
     private otpRepo: IOtpRepo,
     private refreshSessionRepo: IUserRefreshSessionRepo,
     private roleRepo: IRoleRepo,
+    private ownerProfileRepo: IOwnerProfileRepo,
   ) {
     this.profiles = new UserProfileMapper(roleRepo);
   }
@@ -82,9 +86,13 @@ export class AuthService {
       passwordHash: await bcrypt.hash(input.password, BCRYPT_ROUNDS),
       isActive: false,
       avatarKey: null,
+      city: input.city ?? null,
       createdAt: now,
       updatedAt: now,
     });
+
+    // Owners get their onboarding profile (company, billing, steps) right away.
+    if (input.role === 'PROPRIETAIRE') await this.ownerProfileRepo.create({ userId: user.id });
 
     await this.issueOtp(user, 'register');
     return this.profiles.toView(user);
@@ -197,12 +205,10 @@ export class AuthService {
       createdAt: new Date(),
     });
 
-    const subject = purpose === 'register' ? 'Activate your account' : 'Reset your password';
-    await sendMail({
-      to: user.email,
-      subject,
-      text: `Hello ${user.firstName},\n\nYour code: ${code}\nIt expires in ${OTP_TTL_MINUTES} minutes.`,
-    });
+    const props = { firstName: user.firstName, code, expiresInMinutes: OTP_TTL_MINUTES };
+    await sendMail(purpose === 'register'
+      ? { to: user.email, subject: 'Activez votre compte', react: createElement(OtpFormEmail, props) }
+      : { to: user.email, subject: 'Réinitialisez votre mot de passe', react: createElement(ForgotPasswordEmail, props) });
   }
 
   /** Check `code` against the latest unused OTP and mark it used. */

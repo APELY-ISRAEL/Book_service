@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { booleanQuery, uuidId } from '../shared/fields.js';
 import { paginationQueryShape } from '../shared/pagination.js';
+import { NotificationTypeSchema } from './notification.responses.js';
 
 // Notifications are created server-side (reservation events, etc.): clients
 // only list them and mark them as read.
@@ -16,6 +17,7 @@ export const NotificationIdParam = z.object({
 export const NotificationListQuery = z.object({
   ...paginationQueryShape,
   isRead: booleanQuery.optional(),
+  type: NotificationTypeSchema.optional(),
 });
 
 // ── Mark Notifications Read Request ──

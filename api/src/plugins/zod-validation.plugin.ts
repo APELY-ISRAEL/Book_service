@@ -111,7 +111,8 @@ async function zodValidationPlugin(fastify: FastifyInstance) {
       return;
     }
     const version = resolveVersion(request, reply);
-    if (!version) return;
+    // Returning the reply stops the chain: route guards (authGuard…) must not answer again.
+    if (!version) return reply;
     request.apiVersion = version;
   });
 

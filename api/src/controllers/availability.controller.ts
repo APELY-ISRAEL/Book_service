@@ -20,7 +20,14 @@ import { authGuard, requireRole } from '../middleware/auth.js';
 
 /** Opening hours of a shop + free booking slots of a service. */
 export async function availabilityController(app: FastifyInstance) {
-  const service = new AvailabilityService(app.availabilityRepo, app.shopRepo, app.serviceRepo, app.bookingRepo);
+  const service = new AvailabilityService(
+    app.availabilityRepo,
+    app.shopRepo,
+    app.serviceRepo,
+    app.bookingRepo,
+    app.staffMemberRepo,
+    app.shopClosureRepo,
+  );
   const ownerOnly = [authGuard, requireRole('PROPRIETAIRE')];
 
   app.get('/availabilities/slots', {

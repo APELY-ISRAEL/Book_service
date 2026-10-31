@@ -10,11 +10,13 @@ export type {
 } from './notification.requests.js';
 
 export {
+  NotificationTypeSchema,
   NotificationResponse,
   PaginatedNotificationsResponse,
   UnreadNotificationsCountResponse,
 } from './notification.responses.js';
 export type {
+  NotificationTypeType,
   NotificationResponseType,
   PaginatedNotificationsResponseType,
   UnreadNotificationsCountResponseType,

@@ -12,6 +12,7 @@ export const UserProfileResponse = z.object({
   isActive: z.boolean(),
   role: z.enum(['CLIENT', 'PROPRIETAIRE']),
   avatarUrl: z.string().url().nullable().optional(),
+  city: z.string().nullable(),
   createdAt: z.string().datetime(),
 });
 

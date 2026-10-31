@@ -1,11 +1,71 @@
-import { and, count, desc, eq, getTableColumns, gt, gte, inArray, lt, lte, ne, sql, type SQL } from 'drizzle-orm';
-import type { BookingEntity, BookingRepoQuery, BookingStatus, IBookingRepo, NewBooking, PaginatedResult, UpdateOf } from '../interfaces.js';
+import { and, asc, count, countDistinct, desc, eq, getTableColumns, gt, gte, ilike, inArray, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import type { AgendaBookingRow, AgendaFilter, BookingEntity, BookingRepoQuery, BookingStats, BookingStatus, IBookingRepo, NewBooking, PaginatedResult, ShopClientRow, UpdateOf } from '../interfaces.js';
+import type { ShopClientListQueryInput } from '../../contracts/v1/proprietaire/proprietaire.requests.js';
 import type { Database } from '../../db/index.js';
-import { bookings, services, shops } from '../../db/schema.js';
+import { bookings, services, shops, staffMembers, users } from '../../db/schema.js';
 import { countOf, firstOrNull, firstOrThrow, offsetOf } from './utils.js';
 
 /** Statuses that hold a time slot. */
 const ACTIVE_STATUSES: BookingStatus[] = ['PENDING', 'ACCEPTED'];
+
+// ── Agenda ──
+// Booking + client, service and professional (left join: no preference = null staff).
+
+const agendaColumns = {
+  booking: bookings,
+  customer: {
+    id: users.id,
+    firstName: users.firstName,
+    lastName: users.lastName,
+    phone: users.phone,
+    avatarKey: users.avatarKey,
+  },
+  service: {
+    id: services.id,
+    name: services.name,
+    durationMinutes: services.durationMinutes,
+  },
+  staff: {
+    id: staffMembers.id,
+    name: staffMembers.name,
+    color: staffMembers.color,
+  },
+};
+
+type AgendaSelect = {
+  booking: BookingEntity;
+  customer: AgendaBookingRow['customer'];
+  service: AgendaBookingRow['service'];
+  staff: AgendaBookingRow['staff'];
+};
+
+const toAgendaRow = ({ booking, customer, service, staff }: AgendaSelect): AgendaBookingRow => ({
+  ...booking,
+  customer,
+  service,
+  staff,
+});
+
+// ── Shop clients ──
+// Aggregates over one client's bookings in a shop (GROUP BY user).
+
+const lastBookingAt = sql`max(${bookings.startAt})`;
+const visitsCount = sql<number>`count(*) filter (where ${bookings.status} = 'COMPLETED')`.mapWith(Number);
+const totalSpent = sql<number>`coalesce(sum(${bookings.priceAtBooking}) filter (where ${bookings.status} = 'COMPLETED'), 0)`.mapWith(Number);
+
+const clientColumns = {
+  userId: users.id,
+  firstName: users.firstName,
+  lastName: users.lastName,
+  email: users.email,
+  phone: users.phone,
+  avatarKey: users.avatarKey,
+  visitsCount,
+  cancelledCount: sql<number>`count(*) filter (where ${bookings.status} = 'CANCELLED')`.mapWith(Number),
+  totalSpent,
+  lastVisitAt: sql<Date | null>`max(${bookings.startAt}) filter (where ${bookings.status} = 'COMPLETED')`.mapWith(bookings.startAt),
+  nextBookingAt: sql<Date | null>`min(${bookings.startAt}) filter (where ${bookings.status} in ('PENDING', 'ACCEPTED') and ${bookings.startAt} > now())`.mapWith(bookings.startAt),
+};
 
 export class PgBookingRepo implements IBookingRepo {
   constructor(private db: Database) {}
@@ -52,6 +112,7 @@ export class PgBookingRepo implements IBookingRepo {
     if (query.ownerId) conditions.push(eq(shops.ownerId, query.ownerId));
     if (query.shopId) conditions.push(eq(services.shopId, query.shopId));
     if (query.serviceId) conditions.push(eq(bookings.serviceId, query.serviceId));
+    if (query.staffId) conditions.push(eq(bookings.staffId, query.staffId));
     if (query.status) conditions.push(eq(bookings.status, query.status));
     if (query.from) conditions.push(gte(bookings.startAt, new Date(query.from)));
     if (query.to) conditions.push(lte(bookings.startAt, new Date(query.to)));
@@ -141,5 +202,135 @@ export class PgBookingRepo implements IBookingRepo {
     const counts: Record<BookingStatus, number> = { PENDING: 0, ACCEPTED: 0, REJECTED: 0, CANCELLED: 0, COMPLETED: 0 };
     for (const row of rows) counts[row.status] = row.value;
     return counts;
+  }
+
+  async findAgenda(shopId: string, from: Date, to: Date, filter: AgendaFilter = {}): Promise<AgendaBookingRow[]> {
+    const rows = await this.db
+      .select(agendaColumns)
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .leftJoin(staffMembers, eq(bookings.staffId, staffMembers.id))
+      .where(and(
+        eq(services.shopId, shopId),
+        gte(bookings.startAt, from),
+        lt(bookings.startAt, to),
+        filter.staffId ? eq(bookings.staffId, filter.staffId) : undefined,
+        filter.customerId ? eq(bookings.customerId, filter.customerId) : undefined,
+        filter.status ? eq(bookings.status, filter.status) : undefined,
+      ))
+      .orderBy(asc(bookings.startAt));
+    return rows.map(toAgendaRow);
+  }
+
+  async findUpcoming(shopIds: string[], limit: number): Promise<AgendaBookingRow[]> {
+    if (shopIds.length === 0) return [];
+    const rows = await this.db
+      .select(agendaColumns)
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .leftJoin(staffMembers, eq(bookings.staffId, staffMembers.id))
+      .where(and(
+        inArray(services.shopId, shopIds),
+        inArray(bookings.status, ACTIVE_STATUSES),
+        gte(bookings.startAt, new Date()),
+      ))
+      .orderBy(asc(bookings.startAt))
+      .limit(limit);
+    return rows.map(toAgendaRow);
+  }
+
+  async findShopClients(shopId: string, query: ShopClientListQueryInput): Promise<PaginatedResult<ShopClientRow>> {
+    const search = query.search ? `%${query.search}%` : undefined;
+    const whereClause = and(
+      eq(services.shopId, shopId),
+      search
+        ? or(ilike(users.firstName, search), ilike(users.lastName, search), ilike(users.email, search), ilike(users.phone, search))
+        : undefined,
+    );
+
+    const countResult = await this.db
+      .select({ value: countDistinct(bookings.customerId) })
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(whereClause);
+
+    const orderBy = {
+      lastVisit: [sql`${lastBookingAt} desc`],
+      visits: [sql`${visitsCount} desc`, sql`${lastBookingAt} desc`],
+      spent: [sql`${totalSpent} desc`, sql`${lastBookingAt} desc`],
+      name: [asc(users.lastName), asc(users.firstName)],
+    }[query.sort];
+
+    const rows = await this.db
+      .select(clientColumns)
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(whereClause)
+      .groupBy(users.id)
+      .orderBy(...orderBy)
+      .limit(query.limit)
+      .offset(offsetOf(query.page, query.limit));
+
+    return {
+      data: rows,
+      total: countOf(countResult),
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  async findShopClient(shopId: string, userId: string): Promise<ShopClientRow | null> {
+    const rows = await this.db
+      .select(clientColumns)
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(and(eq(services.shopId, shopId), eq(bookings.customerId, userId)))
+      .groupBy(users.id);
+    return firstOrNull(rows);
+  }
+
+  async statsForShops(shopIds: string[], from: Date, to: Date): Promise<BookingStats> {
+    if (shopIds.length === 0) return { total: 0, pending: 0, cancelled: 0, bookedMinutes: 0 };
+
+    const rows = await this.db
+      .select({
+        total: count(),
+        pending: sql<number>`count(*) filter (where ${bookings.status} = 'PENDING')`.mapWith(Number),
+        cancelled: sql<number>`count(*) filter (where ${bookings.status} = 'CANCELLED')`.mapWith(Number),
+        bookedMinutes: sql<number>`coalesce(sum(extract(epoch from ${bookings.endAt} - ${bookings.startAt}) / 60)
+          filter (where ${bookings.status} in ('PENDING', 'ACCEPTED', 'COMPLETED')), 0)`.mapWith(Number),
+      })
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .where(and(
+        inArray(services.shopId, shopIds),
+        gte(bookings.startAt, from),
+        lt(bookings.startAt, to),
+      ));
+
+    return rows[0] ?? { total: 0, pending: 0, cancelled: 0, bookedMinutes: 0 };
+  }
+
+  async countNewClients(shopIds: string[], from: Date, to: Date): Promise<number> {
+    if (shopIds.length === 0) return 0;
+
+    // A client is new in the period when their very first booking in these shops falls in it.
+    // ISO strings + cast: postgres-js can't bind a Date inside a raw `sql` fragment.
+    const rows = await this.db
+      .select({ customerId: bookings.customerId })
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .where(inArray(services.shopId, shopIds))
+      .groupBy(bookings.customerId)
+      .having(and(
+        sql`min(${bookings.startAt}) >= ${from.toISOString()}::timestamptz`,
+        sql`min(${bookings.startAt}) < ${to.toISOString()}::timestamptz`,
+      ));
+    return rows.length;
   }
 }

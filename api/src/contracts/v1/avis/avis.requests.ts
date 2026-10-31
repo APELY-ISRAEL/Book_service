@@ -21,6 +21,13 @@ export const UpdateAvisRequest = z.object({
   comment: optionalText(1000).nullable(),
 }).partial().strict();
 
+// ── Report Avis Request ──
+// The shop owner flags a review for the platform (moderationStatus → reported).
+
+export const ReportAvisRequest = z.object({
+  reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(500),
+}).strict();
+
 // ── Avis ID Param ──
 
 export const AvisIdParam = z.object({
@@ -40,5 +47,6 @@ export const AvisListQuery = z.object({
 
 export type CreateAvisInput = z.infer<typeof CreateAvisRequest>;
 export type UpdateAvisInput = z.infer<typeof UpdateAvisRequest>;
+export type ReportAvisInput = z.infer<typeof ReportAvisRequest>;
 export type AvisIdParamInput = z.infer<typeof AvisIdParam>;
 export type AvisListQueryInput = z.infer<typeof AvisListQuery>;

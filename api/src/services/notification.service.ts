@@ -1,18 +1,54 @@
-import type { INotificationRepo, NotificationEntity, PaginatedResult } from '../repositories/interfaces.js';
-import type { MarkNotificationsReadInput, NotificationListQueryInput } from '../contracts/v1/notification/index.js';
+import { createElement } from 'react';
+import type { INotificationPreferenceRepo, INotificationRepo, IUserRepo, NotificationEntity, PaginatedResult } from '../repositories/interfaces.js';
+import type { MarkNotificationsReadInput, NotificationListQueryInput, NotificationTypeType } from '../contracts/v1/notification/index.js';
 import { AppError } from '../lib/errors.js';
+import { sendMail } from '../lib/mailer.js';
+import { NotificationEmail } from '../functions/notification-email.js';
 
 export class NotificationError extends AppError {}
 
-export class NotificationService {
-  constructor(private repo: INotificationRepo) {}
+/** Repos needed to also send notifications by email. */
+export interface NotificationMailDeps {
+  users: IUserRepo;
+  preferences: INotificationPreferenceRepo;
+}
 
-  /** Create an in-app notification. Never fails the caller's operation. */
-  async notify(userId: string, title: string, message: string, bookingId: string | null = null): Promise<void> {
+export class NotificationService {
+  constructor(private repo: INotificationRepo, private mail: NotificationMailDeps | null = null) {}
+
+  /**
+   * Create an in-app notification and, when mail deps are given and the user
+   * has not turned the « email » channel off, send a copy by email.
+   * Never fails the caller's operation.
+   */
+  async notify(
+    userId: string,
+    title: string,
+    message: string,
+    bookingId: string | null = null,
+    type: NotificationTypeType = 'general',
+  ): Promise<void> {
     try {
-      await this.repo.create({ userId, title, message, bookingId });
+      await this.repo.create({ userId, title, message, bookingId, type });
     } catch (err) {
       console.error('[notifications] Failed to create notification', err);
+    }
+    await this.email(userId, title, message);
+  }
+
+  private async email(userId: string, title: string, message: string): Promise<void> {
+    if (!this.mail) return;
+    try {
+      if (!(await this.mail.preferences.isEnabled(userId, 'email'))) return;
+      const user = await this.mail.users.findById(userId);
+      if (!user) return;
+      await sendMail({
+        to: user.email,
+        subject: title,
+        react: createElement(NotificationEmail, { firstName: user.firstName, title, message }),
+      });
+    } catch (err) {
+      console.error('[notifications] Failed to email notification', err);
     }
   }
 

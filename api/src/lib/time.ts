@@ -65,6 +65,20 @@ export function localMinutesOf(at: Date, timeZone = SHOP_TIMEZONE): number {
   return p.hour * 60 + p.minute;
 }
 
+const frenchFormatter = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: SHOP_TIMEZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Shop-local date and time for user-facing text: "lundi 2 novembre à 09:30". */
+export function formatLocalDateTime(at: Date): string {
+  return frenchFormatter.format(at);
+}
+
 /** Day of week of a calendar date (YYYY-MM-DD). */
 export function dayOfWeekOf(date: string): DayOfWeek {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);

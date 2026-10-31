@@ -5,6 +5,7 @@ import { paginationQueryShape } from '../shared/pagination.js';
 // ── Shop fields ──
 // `ownerId` is never accepted from the client: it comes from the authenticated
 // PROPRIETAIRE. `.strict()` rejects it along with id/createdAt/updatedAt.
+// `status` and `isVerified` are platform-managed (admin routes).
 
 const shopFields = {
   categoryId: uuidId('category ID'),
@@ -17,6 +18,8 @@ const shopFields = {
   latitude: latitudeField,
   longitude: longitudeField,
   phone: phoneSchema,
+  // Off: clients can no longer book in the app.
+  isOnlineBookingEnabled: z.boolean(),
 };
 
 // ── Create Shop Request ──
@@ -28,6 +31,7 @@ export const CreateShopRequest = z.object({
   latitude: shopFields.latitude.optional(),
   longitude: shopFields.longitude.optional(),
   phone: shopFields.phone.optional(),
+  isOnlineBookingEnabled: shopFields.isOnlineBookingEnabled.default(true),
 }).strict();
 
 // ── Update Shop Request ──

@@ -22,8 +22,13 @@ export function assertAdminAuthConfig(): void {
   getAdminJwtSecret();
 }
 
+/** Don't write `last_seen_at` on every request: once a minute is enough for « Sessions ouvertes ». */
+const SESSION_TOUCH_INTERVAL_MS = 60 * 1000;
+
 declare module 'fastify' {
   interface FastifyRequest {
+    /** Set by `adminAuthGuard`: the admin_sessions row of this token. */
+    adminSessionId: string;
     adminId: string;
     adminName: string;
     adminEmail: string;
@@ -67,9 +72,9 @@ export async function adminAuthGuard(request: FastifyRequest, reply: FastifyRepl
     return reply.code(401).send({ error: 'Missing or invalid authorization header' });
   }
 
+  const token = header.slice(7);
   let decoded: AdminJwtPayload;
   try {
-    const token = header.slice(7);
     decoded = jwt.verify(token, getAdminJwtSecret(), {
       algorithms: ['HS256'],
       audience: ADMIN_JWT_AUDIENCE,
@@ -90,6 +95,18 @@ export async function adminAuthGuard(request: FastifyRequest, reply: FastifyRepl
   if (!admin.isActive) {
     return reply.code(401).send({ error: 'Your admin account is not active' });
   }
+
+  // A valid JWT is not enough: its session must still be open (not logged out
+  // from « Sessions ouvertes »). Tokens issued before sessions existed have none.
+  const session = await request.server.adminSessionRepo.findValidByHash(hashToken(token));
+  if (!session || session.adminId !== admin.id) {
+    return reply.code(401).send({ error: 'Your session has ended — please log in again' });
+  }
+  if (Date.now() - session.lastSeenAt.getTime() > SESSION_TOUCH_INTERVAL_MS) {
+    await request.server.adminSessionRepo.touch(session.id);
+  }
+
+  request.adminSessionId = session.id;
 
   request.adminId = admin.id;
   request.adminName = `${admin.firstName} ${admin.lastName}`;

@@ -21,6 +21,23 @@ import { bookingController } from './controllers/booking.controller.js';
 import { avisController } from './controllers/avis.controller.js';
 import { favorisController } from './controllers/favoris.controller.js';
 import { notificationController } from './controllers/notification.controller.js';
+import { ownerProfileController } from './controllers/owner-profile.controller.js';
+import { subscriptionController } from './controllers/subscription.controller.js';
+import { shopSettingsController } from './controllers/shop-settings.controller.js';
+import { shopClosureController } from './controllers/shop-closure.controller.js';
+import { staffMemberController } from './controllers/staff-member.controller.js';
+import { staffInvitationController } from './controllers/staff-invitation.controller.js';
+import { serviceStaffController } from './controllers/service-staff.controller.js';
+import { shopClientNoteController } from './controllers/shop-client-note.controller.js';
+import { paymentController } from './controllers/payment.controller.js';
+import { slotAlertController } from './controllers/slot-alert.controller.js';
+import { pushTokenController } from './controllers/push-token.controller.js';
+import { notificationPreferenceController } from './controllers/notification-preference.controller.js';
+import { proprietaireController } from './controllers/proprietaire.controller.js';
+import { adminSessionController } from './controllers/admin-session.controller.js';
+import { adminModerationController } from './controllers/admin-moderation.controller.js';
+import { auditLogController } from './controllers/audit-log.controller.js';
+import { platformSettingsController } from './controllers/platform-settings.controller.js';
 
 // Fail fast on missing secrets in production.
 assertUserAuthConfig();
@@ -79,6 +96,23 @@ await app.register(bookingController);
 await app.register(avisController);
 await app.register(favorisController);
 await app.register(notificationController);
+await app.register(ownerProfileController);
+await app.register(subscriptionController);
+await app.register(shopSettingsController);
+await app.register(shopClosureController);
+await app.register(staffMemberController);
+await app.register(staffInvitationController);
+await app.register(serviceStaffController);
+await app.register(shopClientNoteController);
+await app.register(paymentController);
+await app.register(slotAlertController);
+await app.register(pushTokenController);
+await app.register(notificationPreferenceController);
+await app.register(proprietaireController);
+await app.register(adminSessionController);
+await app.register(adminModerationController);
+await app.register(auditLogController);
+await app.register(platformSettingsController);
 
 // ── Start / stop ──
 

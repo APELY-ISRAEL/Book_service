@@ -5,8 +5,11 @@ import {
   AdminIdParam,
   AdminLoginRequest,
   AdminResponse,
+  AdminTwoFactorSetupResponse,
   ChangeAdminPasswordRequest,
   CreateAdminRequest,
+  DisableAdminTwoFactorRequest,
+  EnableAdminTwoFactorRequest,
   ForgotAdminPasswordRequest,
   PaginatedAdminsResponse,
   PaginationQuery,
@@ -18,6 +21,8 @@ import {
   type AdminLoginInput,
   type ChangeAdminPasswordInput,
   type CreateAdminInput,
+  type DisableAdminTwoFactorInput,
+  type EnableAdminTwoFactorInput,
   type ForgotAdminPasswordInput,
   type PaginationQueryInput,
   type ResetAdminPasswordInput,
@@ -42,16 +47,20 @@ import { storageGuard } from './shared.js';
  * self-service /admin/me/*, and admin management /admin/admins (super_admin).
  */
 export async function adminController(app: FastifyInstance) {
-  const service = new AdminService(app.adminRepo, app.adminTokenRepo);
+  const service = new AdminService(app.adminRepo, app.adminTokenRepo, app.adminSessionRepo);
   const avatars = new AvatarService(app.adminRepo, 'admin');
   const superAdminOnly = [adminAuthGuard, superAdminGuard];
 
   // ── Auth (public) ──
 
   app.post('/admin/auth/login', {
-    config: { zodSchema: { body: AdminLoginRequest, response: AdminAuthResponse }, apiDocs: { errors: [400, 401] } },
+    config: { zodSchema:
+       { body: AdminLoginRequest, response: AdminAuthResponse }, apiDocs: { errors: [400, 401] } },
   }, async (req, reply) => {
-    return reply.send(await service.login(req.body as AdminLoginInput));
+    return reply.send(await service.login(req.body as AdminLoginInput, {
+      device: req.headers['user-agent'] ?? '',
+      ip: req.ip,
+    }));
   });
 
   app.post('/admin/auth/activate', {
@@ -95,6 +104,38 @@ export async function adminController(app: FastifyInstance) {
   }, async (req, reply) => {
     await service.changePassword(req.adminId, req.body as ChangeAdminPasswordInput);
     return reply.send({ message: 'Password updated' });
+  });
+
+  // ── Two-factor (TOTP) ──
+
+  app.post('/admin/me/2fa/setup', {
+    onRequest: [adminAuthGuard],
+    config: {
+      zodSchema: { response: AdminTwoFactorSetupResponse },
+      apiDocs: { summary: 'New TOTP secret to scan (not enabled until confirmed)', errors: [401, 409] },
+    },
+  }, async (req, reply) => {
+    return reply.send(await service.setupTwoFactor(req.adminId));
+  });
+
+  app.post('/admin/me/2fa/enable', {
+    onRequest: [adminAuthGuard],
+    config: {
+      zodSchema: { body: EnableAdminTwoFactorRequest, response: AdminResponse },
+      apiDocs: { summary: 'Confirm the secret with a first code', errors: [400, 401, 409] },
+    },
+  }, async (req, reply) => {
+    return reply.send(await service.enableTwoFactor(req.adminId, req.body as EnableAdminTwoFactorInput));
+  });
+
+  app.post('/admin/me/2fa/disable', {
+    onRequest: [adminAuthGuard],
+    config: {
+      zodSchema: { body: DisableAdminTwoFactorRequest, response: AdminResponse },
+      apiDocs: { errors: [400, 401] },
+    },
+  }, async (req, reply) => {
+    return reply.send(await service.disableTwoFactor(req.adminId, req.body as DisableAdminTwoFactorInput));
   });
 
   app.post('/admin/me/avatar/upload-url', {

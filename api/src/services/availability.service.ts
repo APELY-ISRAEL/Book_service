@@ -1,4 +1,13 @@
-import type { AvailabilityEntity, IAvailabilityRepo, IBookingRepo, IServiceRepo, IShopRepo, ServiceEntity } from '../repositories/interfaces.js';
+import type {
+  AvailabilityEntity,
+  IAvailabilityRepo,
+  IBookingRepo,
+  IServiceRepo,
+  IShopClosureRepo,
+  IShopRepo,
+  IStaffMemberRepo,
+  ServiceEntity,
+} from '../repositories/interfaces.js';
 import type { AvailabilityListQueryInput, AvailableSlotsQueryInput, CreateAvailabilityInput, UpdateAvailabilityInput } from '../contracts/v1/availability/index.js';
 import { AppError } from '../lib/errors.js';
 import { dayOfWeekOf, localDateOf, localMinutesOf, localToUtc, toMinutes } from '../lib/time.js';
@@ -18,6 +27,10 @@ export interface TimeSlot {
  * Opening hours of a shop. A row is either weekly (`specificDate` null, applies
  * every `dayOfWeek`) or an exception for one date, which replaces the weekly
  * rows of that day (an inactive exception = closed that day).
+ *
+ * `staffId` null = hours of the whole shop; set = hours of one professional,
+ * used instead of the shop's when that professional is booked. Closures
+ * (shop_closures) remove every slot of the days they cover.
  */
 export class AvailabilityService {
   constructor(
@@ -25,6 +38,8 @@ export class AvailabilityService {
     private shopRepo: IShopRepo,
     private serviceRepo: IServiceRepo,
     private bookingRepo: IBookingRepo,
+    private staffRepo: IStaffMemberRepo,
+    private closureRepo: IShopClosureRepo,
   ) {}
 
   async list(shopId: string, query: AvailabilityListQueryInput): Promise<AvailabilityEntity[]> {
@@ -35,6 +50,7 @@ export class AvailabilityService {
   async create(ownerId: string, shopId: string, input: CreateAvailabilityInput): Promise<AvailabilityEntity> {
     await requireOwnedShop(this.shopRepo, shopId, ownerId);
     const candidate = {
+      staffId: input.staffId ?? null,
       dayOfWeek: input.dayOfWeek,
       startTime: input.startTime,
       endTime: input.endTime,
@@ -49,6 +65,7 @@ export class AvailabilityService {
     const current = await this.requireOwned(ownerId, id);
     // PATCH may send a single bound: validate the merged row.
     const merged = {
+      staffId: input.staffId !== undefined ? input.staffId : current.staffId,
       dayOfWeek: input.dayOfWeek ?? current.dayOfWeek,
       startTime: input.startTime ?? current.startTime,
       endTime: input.endTime ?? current.endTime,
@@ -73,8 +90,9 @@ export class AvailabilityService {
   async getAvailableSlots(query: AvailableSlotsQueryInput) {
     const service = await requireService(this.serviceRepo, query.serviceId);
     if (!service.isActive) throw new AvailabilityError('Service is not available', 400);
+    if (query.staffId) await this.assertStaffOfShop(service.shopId, query.staffId);
 
-    const windows = await this.repo.findForDate(service.shopId, query.date, dayOfWeekOf(query.date));
+    const windows = await this.windowsFor(service.shopId, query.date, query.staffId ?? null);
     const dayStart = localToUtc(query.date, 0);
     const dayEnd = localToUtc(query.date, 24 * 60);
     const taken = await this.bookingRepo.findActiveOverlapping(service.shopId, dayStart, dayEnd);
@@ -102,16 +120,35 @@ export class AvailabilityService {
     };
   }
 
-  /** Whether [startAt, startAt + duration[ fits entirely in one opening window of the service's shop. */
-  async fitsOpeningHours(service: ServiceEntity, startAt: Date): Promise<boolean> {
+  /** Whether [startAt, startAt + duration[ fits entirely in one opening window (of the professional, if given). */
+  async fitsOpeningHours(service: ServiceEntity, startAt: Date, staffId: string | null = null): Promise<boolean> {
     const date = localDateOf(startAt);
     const start = localMinutesOf(startAt);
     const end = start + service.durationMinutes;
-    const windows = await this.repo.findForDate(service.shopId, date, dayOfWeekOf(date));
+    const windows = await this.windowsFor(service.shopId, date, staffId);
     return windows.some((window) => toMinutes(window.startTime) <= start && end <= toMinutes(window.endTime));
   }
 
   // ── Internals ──
+
+  /**
+   * Opening windows on `date`: none if the shop is closed that day; the
+   * professional's own hours when they have some, otherwise the shop's.
+   */
+  private async windowsFor(shopId: string, date: string, staffId: string | null): Promise<AvailabilityEntity[]> {
+    if (await this.closureRepo.findCovering(shopId, date)) return [];
+    const dayOfWeek = dayOfWeekOf(date);
+    if (staffId) {
+      const own = await this.repo.findByShopId(shopId, { staffId });
+      if (own.length > 0) return this.repo.findForDate(shopId, date, dayOfWeek, staffId);
+    }
+    return this.repo.findForDate(shopId, date, dayOfWeek);
+  }
+
+  private async assertStaffOfShop(shopId: string, staffId: string): Promise<void> {
+    const member = await this.staffRepo.findById(staffId);
+    if (!member || member.shopId !== shopId) throw new AvailabilityError('Staff member not found in this shop', 400);
+  }
 
   private async requireOwned(ownerId: string, id: string): Promise<AvailabilityEntity> {
     const availability = await this.repo.findById(id);
@@ -122,7 +159,7 @@ export class AvailabilityService {
 
   private async assertValid(
     shopId: string,
-    row: Pick<AvailabilityEntity, 'dayOfWeek' | 'startTime' | 'endTime' | 'specificDate' | 'isActive'>,
+    row: Pick<AvailabilityEntity, 'staffId' | 'dayOfWeek' | 'startTime' | 'endTime' | 'specificDate' | 'isActive'>,
     excludeId?: string,
   ): Promise<void> {
     if (toMinutes(row.endTime) <= toMinutes(row.startTime)) {
@@ -131,11 +168,14 @@ export class AvailabilityService {
     if (row.specificDate && dayOfWeekOf(row.specificDate) !== row.dayOfWeek) {
       throw new AvailabilityError(`${row.specificDate} is a ${dayOfWeekOf(row.specificDate)}, not a ${row.dayOfWeek}`, 400);
     }
+    if (row.staffId) await this.assertStaffOfShop(shopId, row.staffId);
 
-    // No overlapping windows on the same day (weekly vs weekly, or same exception date).
+    // No overlapping windows on the same day for the same owner of the hours
+    // (the shop, or one professional): weekly vs weekly, or same exception date.
     const siblings = await this.repo.findByShopId(shopId);
     const overlap = siblings.find((other) =>
       other.id !== excludeId
+      && other.staffId === row.staffId
       && other.isActive && row.isActive
       && other.specificDate === row.specificDate
       && (row.specificDate !== null || other.dayOfWeek === row.dayOfWeek)

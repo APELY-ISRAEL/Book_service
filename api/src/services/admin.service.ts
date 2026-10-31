@@ -1,10 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { AdminEntity, AdminTokenPurpose, IAdminRepo, IAdminTokenRepo, PaginatedResult } from '../repositories/interfaces.js';
+import { createElement } from 'react';
+import type { AdminEntity, AdminTokenPurpose, IAdminRepo, IAdminSessionRepo, IAdminTokenRepo, PaginatedResult } from '../repositories/interfaces.js';
 import type {
   ActivateAdminInput,
   AdminLoginInput,
   ChangeAdminPasswordInput,
   CreateAdminInput,
+  DisableAdminTwoFactorInput,
+  EnableAdminTwoFactorInput,
   PaginationQueryInput,
   ResetAdminPasswordInput,
   UpdateAdminInput,
@@ -13,6 +16,9 @@ import type {
 import { generateToken, hashPassword, hashToken, signAdminToken, verifyPassword } from '../middleware/admin-auth.js';
 import { AppError } from '../lib/errors.js';
 import { sendMail } from '../lib/mailer.js';
+import { AdminActivationEmail } from '../functions/admin-activation-email.js';
+import { AdminResetPasswordEmail } from '../functions/admin-reset-password.js';
+import { generateTotpSecret, totpUri, verifyTotp } from '../lib/totp.js';
 import { resolveObjectUrl } from '../storage/index.js';
 
 export class AdminError extends AppError {}
@@ -20,6 +26,15 @@ export class AdminError extends AppError {}
 const ACTIVATION_TTL_HOURS = 72;
 const RESET_TTL_HOURS = 1;
 const ADMIN_APP_URL = process.env.ADMIN_APP_URL ?? 'http://localhost:5173';
+/** Same lifetime as the admin JWT (signAdminToken). */
+const SESSION_TTL_HOURS = 24;
+const TOTP_ISSUER = process.env.TOTP_ISSUER ?? 'Sérénité RDV';
+
+/** Where a login comes from, shown in « Sessions ouvertes ». */
+export interface LoginContext {
+  device: string;
+  ip: string;
+}
 
 /** Admin as sent over the wire (AdminResponse strips passwordHash/avatarKey). */
 export type AdminView = AdminEntity & { avatarUrl: string | null };
@@ -32,25 +47,39 @@ export const toAdminView = (admin: AdminEntity): AdminView => ({
 /**
  * Admin accounts. Admins are invited (no password at creation): they receive
  * an activation link and set their own password. Guards prevent locking the
- * platform out (there must always be one active super_admin).
+ * platform out (there must always be one active super_admin). Each login opens
+ * an admin session (hash of the JWT), optionally behind a TOTP code (2FA).
  */
 export class AdminService {
-  constructor(private repo: IAdminRepo, private tokenRepo: IAdminTokenRepo) {}
+  constructor(private repo: IAdminRepo, private tokenRepo: IAdminTokenRepo, private sessionRepo: IAdminSessionRepo) {}
 
   // ── Auth ──
 
-  async login(input: AdminLoginInput): Promise<{ token: string; admin: AdminView }> {
+  async login(input: AdminLoginInput, context: LoginContext): Promise<{ token: string; admin: AdminView }> {
     const admin = await this.repo.findByEmail(input.email);
     if (!admin || !(await verifyPassword(input.password, admin.passwordHash))) {
       throw new AdminError('Invalid email or password', 401);
     }
     if (!admin.isActive) throw new AdminError('Your admin account is not active', 401);
+    if (admin.twoFactorEnabled) {
+      if (!input.totpCode) throw new AdminError('Two-factor code required', 401);
+      if (!admin.twoFactorSecret || !verifyTotp(admin.twoFactorSecret, input.totpCode)) {
+        throw new AdminError('Invalid two-factor code', 401);
+      }
+    }
 
     const token = signAdminToken({
       sub: admin.id,
       name: `${admin.firstName} ${admin.lastName}`,
       email: admin.email,
       role: admin.role,
+    });
+    await this.sessionRepo.create({
+      adminId: admin.id,
+      tokenHash: hashToken(token),
+      device: context.device.slice(0, 255) || 'Unknown device',
+      ip: context.ip,
+      expiresAt: new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000),
     });
     return { token, admin: toAdminView(admin) };
   }
@@ -95,6 +124,44 @@ export class AdminService {
     await this.repo.update(adminId, { passwordHash: await hashPassword(input.newPassword) });
   }
 
+  // ── Two-factor (TOTP) ──
+
+  /** New secret to scan; 2FA stays off until a first code is confirmed. */
+  async setupTwoFactor(adminId: string): Promise<{ secret: string; otpauthUrl: string }> {
+    const admin = await this.requireAdmin(adminId);
+    if (admin.twoFactorEnabled) throw new AdminError('Two-factor authentication is already enabled', 409);
+
+    const secret = generateTotpSecret();
+    await this.repo.update(adminId, { twoFactorSecret: secret });
+    return { secret, otpauthUrl: totpUri(secret, admin.email, TOTP_ISSUER) };
+  }
+
+  async enableTwoFactor(adminId: string, input: EnableAdminTwoFactorInput): Promise<AdminView> {
+    const admin = await this.requireAdmin(adminId);
+    if (admin.twoFactorEnabled) throw new AdminError('Two-factor authentication is already enabled', 409);
+    if (!admin.twoFactorSecret) throw new AdminError('Start the two-factor setup first', 409);
+    if (!verifyTotp(admin.twoFactorSecret, input.code)) throw new AdminError('Invalid two-factor code', 400);
+
+    const updated = await this.repo.update(adminId, { twoFactorEnabled: true });
+    if (!updated) throw new AdminError('Admin not found', 404);
+    return toAdminView(updated);
+  }
+
+  async disableTwoFactor(adminId: string, input: DisableAdminTwoFactorInput): Promise<AdminView> {
+    const admin = await this.requireAdmin(adminId);
+    if (!(await verifyPassword(input.password, admin.passwordHash))) {
+      throw new AdminError('Incorrect password', 401);
+    }
+    if (!admin.twoFactorEnabled) return toAdminView(admin);
+    if (!admin.twoFactorSecret || !verifyTotp(admin.twoFactorSecret, input.code)) {
+      throw new AdminError('Invalid two-factor code', 400);
+    }
+
+    const updated = await this.repo.update(adminId, { twoFactorEnabled: false, twoFactorSecret: null });
+    if (!updated) throw new AdminError('Admin not found', 404);
+    return toAdminView(updated);
+  }
+
   // ── Admin management (super_admin) ──
 
   async list(query: PaginationQueryInput): Promise<PaginatedResult<AdminView>> {
@@ -121,6 +188,8 @@ export class AdminService {
       role: input.role,
       isActive: false,
       avatarKey: null,
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -194,11 +263,10 @@ export class AdminService {
     });
 
     const path = purpose === 'activation' ? 'activate' : 'reset-password';
-    await sendMail({
-      to: admin.email,
-      subject: purpose === 'activation' ? 'Your admin account invitation' : 'Reset your admin password',
-      text: `Hello ${admin.firstName},\n\n${ADMIN_APP_URL}/${path}?token=${encodeURIComponent(raw)}\n\nThis link expires in ${ttlHours} hour(s).`,
-    });
+    const props = { firstName: admin.firstName, link: `${ADMIN_APP_URL}/${path}?token=${encodeURIComponent(raw)}`, expiresInHours: ttlHours };
+    await sendMail(purpose === 'activation'
+      ? { to: admin.email, subject: 'Votre accès à la console administrateur', react: createElement(AdminActivationEmail, props) }
+      : { to: admin.email, subject: 'Réinitialisez votre mot de passe administrateur', react: createElement(AdminResetPasswordEmail, props) });
   }
 
   private async consumeToken(rawToken: string, purpose: AdminTokenPurpose): Promise<AdminEntity> {

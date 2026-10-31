@@ -54,7 +54,7 @@ import { authGuard } from "../middleware/auth.js";
  * `/auth/*` routes stay public while `/me/*` requires a valid JWT.
  */
 export async function userController(app: FastifyInstance) {
-  const auth = new AuthService(app.userRepo, app.otpRepo, app.userRefreshSessionRepo, app.roleRepo);
+  const auth = new AuthService(app.userRepo, app.otpRepo, app.userRefreshSessionRepo, app.roleRepo, app.ownerProfileRepo);
   const service = new UserService(app.userRepo, app.userRefreshSessionRepo);
   const avatars = new AvatarService(app.userRepo, 'user');
   const profiles = new UserProfileMapper(app.roleRepo);

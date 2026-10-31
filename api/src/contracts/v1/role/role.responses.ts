@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const RoleResponse = z.object({
   id: z.string().uuid(),
-  name: z.enum(['CLIENT', 'PROPRIETAIRE', 'ADMIN']),
+  name: z.enum(['CLIENT', 'PROPRIETAIRE']),
   createdAt: z.string().datetime(),
 });
 

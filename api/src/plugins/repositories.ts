@@ -14,6 +14,21 @@ import { PgBookingRepo } from '../repositories/postgres/booking.repo.js';
 import { PgAvisRepo } from '../repositories/postgres/avis.repo.js';
 import { PgFavorisRepo } from '../repositories/postgres/favoris.repo.js';
 import { PgNotificationRepo } from '../repositories/postgres/notification.repo.js';
+import { PgOwnerProfileRepo } from '../repositories/postgres/owner-profile.repo.js';
+import { PgSubscriptionRepo } from '../repositories/postgres/subscription.repo.js';
+import { PgShopSettingsRepo } from '../repositories/postgres/shop-settings.repo.js';
+import { PgShopClosureRepo } from '../repositories/postgres/shop-closure.repo.js';
+import { PgStaffMemberRepo } from '../repositories/postgres/staff-member.repo.js';
+import { PgStaffInvitationRepo } from '../repositories/postgres/staff-invitation.repo.js';
+import { PgServiceStaffRepo } from '../repositories/postgres/service-staff.repo.js';
+import { PgShopClientNoteRepo } from '../repositories/postgres/shop-client-note.repo.js';
+import { PgPaymentRepo } from '../repositories/postgres/payment.repo.js';
+import { PgSlotAlertRepo } from '../repositories/postgres/slot-alert.repo.js';
+import { PgPushTokenRepo } from '../repositories/postgres/push-token.repo.js';
+import { PgNotificationPreferenceRepo } from '../repositories/postgres/notification-preference.repo.js';
+import { PgAdminSessionRepo } from '../repositories/postgres/admin-session.repo.js';
+import { PgAuditLogRepo } from '../repositories/postgres/audit-log.repo.js';
+import { PgPlatformSettingsRepo } from '../repositories/postgres/platform-settings.repo.js';
 import type {
   IUserRepo,
   IUserRefreshSessionRepo,
@@ -31,6 +46,21 @@ import type {
   IAvisRepo,
   IFavorisRepo,
   INotificationRepo,
+  IOwnerProfileRepo,
+  ISubscriptionRepo,
+  IShopSettingsRepo,
+  IShopClosureRepo,
+  IStaffMemberRepo,
+  IStaffInvitationRepo,
+  IServiceStaffRepo,
+  IShopClientNoteRepo,
+  IPaymentRepo,
+  ISlotAlertRepo,
+  IPushTokenRepo,
+  INotificationPreferenceRepo,
+  IAdminSessionRepo,
+  IAuditLogRepo,
+  IPlatformSettingsRepo,
 } from '../repositories/interfaces.js';
 import { PgUserRefreshSessionRepo } from '../repositories/postgres/user-refresh-session.repo.js';
 import { PgOtpRepo } from '../repositories/postgres/otp.repo.js';
@@ -54,6 +84,21 @@ declare module 'fastify' {
     avisRepo: IAvisRepo;
     favorisRepo: IFavorisRepo;
     notificationRepo: INotificationRepo;
+    ownerProfileRepo: IOwnerProfileRepo;
+    subscriptionRepo: ISubscriptionRepo;
+    shopSettingsRepo: IShopSettingsRepo;
+    shopClosureRepo: IShopClosureRepo;
+    staffMemberRepo: IStaffMemberRepo;
+    staffInvitationRepo: IStaffInvitationRepo;
+    serviceStaffRepo: IServiceStaffRepo;
+    shopClientNoteRepo: IShopClientNoteRepo;
+    paymentRepo: IPaymentRepo;
+    slotAlertRepo: ISlotAlertRepo;
+    pushTokenRepo: IPushTokenRepo;
+    notificationPreferenceRepo: INotificationPreferenceRepo;
+    adminSessionRepo: IAdminSessionRepo;
+    auditLogRepo: IAuditLogRepo;
+    platformSettingsRepo: IPlatformSettingsRepo;
   }
 }
 
@@ -74,6 +119,21 @@ async function repositoriesPlugin(fastify: FastifyInstance) {
   fastify.decorate('avisRepo', new PgAvisRepo(db));
   fastify.decorate('favorisRepo', new PgFavorisRepo(db));
   fastify.decorate('notificationRepo', new PgNotificationRepo(db));
+  fastify.decorate('ownerProfileRepo', new PgOwnerProfileRepo(db));
+  fastify.decorate('subscriptionRepo', new PgSubscriptionRepo(db));
+  fastify.decorate('shopSettingsRepo', new PgShopSettingsRepo(db));
+  fastify.decorate('shopClosureRepo', new PgShopClosureRepo(db));
+  fastify.decorate('staffMemberRepo', new PgStaffMemberRepo(db));
+  fastify.decorate('staffInvitationRepo', new PgStaffInvitationRepo(db));
+  fastify.decorate('serviceStaffRepo', new PgServiceStaffRepo(db));
+  fastify.decorate('shopClientNoteRepo', new PgShopClientNoteRepo(db));
+  fastify.decorate('paymentRepo', new PgPaymentRepo(db));
+  fastify.decorate('slotAlertRepo', new PgSlotAlertRepo(db));
+  fastify.decorate('pushTokenRepo', new PgPushTokenRepo(db));
+  fastify.decorate('notificationPreferenceRepo', new PgNotificationPreferenceRepo(db));
+  fastify.decorate('adminSessionRepo', new PgAdminSessionRepo(db));
+  fastify.decorate('auditLogRepo', new PgAuditLogRepo(db));
+  fastify.decorate('platformSettingsRepo', new PgPlatformSettingsRepo(db));
 }
 
 export default fp(repositoriesPlugin, { name: 'repositories' });

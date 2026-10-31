@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import z from "zod";
 
 
@@ -25,9 +26,18 @@ export const strongPassword = z
 
 // ── Phone ──
 
-export const phoneRegex = /^\+[1-9]\d{1,14}$/;
-
-export const phoneSchema = z.string().regex(phoneRegex, 'Phone number must be valid for its country');
+/*
+ * Any country, as long as it starts with its calling code ("+228 90 12 34 56", "0033 6…").
+ * Spaces, dashes, dots and parentheses are accepted; the value is stored in E.164 ("+22890123456").
+ */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((value) => parsePhoneNumberFromString(value.replace(/^00/, '+')))
+  .refine((phone) => phone !== undefined && phone.isPossible(), {
+    message: 'Invalid phone number: include the country code, e.g. +33 6 12 34 56 78 or +228 90 12 34 56',
+  })
+  .transform((phone) => phone!.number as string);
 
 // ── One-time codes ──
 
@@ -69,3 +79,21 @@ export const booleanQuery = z.enum(['true', 'false']).transform((value) => value
 export const imageContentType = z.enum(['image/jpeg', 'image/png', 'image/webp'], {
   message: 'contentType must be image/jpeg, image/png or image/webp',
 });
+
+// ── Misc ──
+
+/* Hex color, e.g. "#0B8A78" (staff color in the agenda). */
+export const hexColorField = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a hex value like #0B8A78');
+
+/* ISO 4217 currency code, e.g. "EUR", "XOF". */
+export const currencyField = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code');
+
+/* IANA time zone, e.g. "Europe/Paris", "Africa/Lome". */
+export const timezoneField = z.string().refine((value) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, { message: 'Invalid time zone' });

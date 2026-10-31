@@ -6,6 +6,7 @@ import {
   passwordField,
   strongPassword,
   phoneSchema,
+  otpCode,
   uuidId,
 } from '../shared/fields.js';
 
@@ -52,10 +53,25 @@ export const UpdateAdminProfileRequest = z.object({
 }).partial().strict();
 
 // ── Admin Login Request ──
+// `totpCode` is required when the admin has 2FA enabled.
 
 export const AdminLoginRequest = z.object({
   email: emailField,
   password: passwordField,
+  totpCode: otpCode.optional(),
+}).strict();
+
+// ── Two-Factor Requests ──
+// POST /admin/me/2fa/setup returns a secret; enable confirms it with a first
+// code; disable needs the password and a current code.
+
+export const EnableAdminTwoFactorRequest = z.object({
+  code: otpCode,
+}).strict();
+
+export const DisableAdminTwoFactorRequest = z.object({
+  password: passwordField,
+  code: otpCode,
 }).strict();
 
 // ── Change Own Password Request ──
@@ -113,6 +129,8 @@ export type CreateAdminInput = z.infer<typeof CreateAdminRequest>;
 export type UpdateAdminInput = z.infer<typeof UpdateAdminRequest>;
 export type UpdateAdminProfileInput = z.infer<typeof UpdateAdminProfileRequest>;
 export type AdminLoginInput = z.infer<typeof AdminLoginRequest>;
+export type EnableAdminTwoFactorInput = z.infer<typeof EnableAdminTwoFactorRequest>;
+export type DisableAdminTwoFactorInput = z.infer<typeof DisableAdminTwoFactorRequest>;
 export type ChangeAdminPasswordInput = z.infer<typeof ChangeAdminPasswordRequest>;
 export type ActivateAdminInput = z.infer<typeof ActivateAdminRequest>;
 export type ForgotAdminPasswordInput = z.infer<typeof ForgotAdminPasswordRequest>;

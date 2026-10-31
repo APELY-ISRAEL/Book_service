@@ -6,20 +6,22 @@ import {
   CreateAvisRequest,
   PaginatedAvisResponse,
   RatingSummaryResponse,
+  ReportAvisRequest,
   UpdateAvisRequest,
   type AvisIdParamInput,
   type AvisListQueryInput,
   type CreateAvisInput,
+  type ReportAvisInput,
   type UpdateAvisInput,
 } from '../contracts/v1/avis/index.js';
 import { ShopRouteParam, type ShopRouteParamInput } from '../contracts/v1/shop/index.js';
 import { ServiceRouteParam, type ServiceRouteParamInput } from '../contracts/v1/service/index.js';
 import { AvisService } from '../services/avis.service.js';
-import { authGuard } from '../middleware/auth.js';
+import { authGuard, requireRole } from '../middleware/auth.js';
 
 /** Reviews and ratings. */
 export async function avisController(app: FastifyInstance) {
-  const service = new AvisService(app.avisRepo, app.bookingRepo);
+  const service = new AvisService(app.avisRepo, app.bookingRepo, app.shopRepo);
 
   app.get('/avis', {
     config: { zodSchema: { querystring: AvisListQuery, response: PaginatedAvisResponse } },
@@ -78,5 +80,17 @@ export async function avisController(app: FastifyInstance) {
     const { id } = req.params as AvisIdParamInput;
     await service.delete(req.userId, id);
     return reply.code(204).send();
+  });
+
+  /** The owner of the reviewed shop flags it for the platform. */
+  app.post('/avis/:id/report', {
+    onRequest: [authGuard, requireRole('PROPRIETAIRE')],
+    config: {
+      zodSchema: { params: AvisIdParam, body: ReportAvisRequest, response: AvisResponse },
+      apiDocs: { errors: [400, 401, 403, 404, 409] },
+    },
+  }, async (req, reply) => {
+    const { id } = req.params as AvisIdParamInput;
+    return reply.send(await service.report(req.userId, id, req.body as ReportAvisInput));
   });
 }

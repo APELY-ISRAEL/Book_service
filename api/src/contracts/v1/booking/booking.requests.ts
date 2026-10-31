@@ -6,9 +6,11 @@ import { BookingStatusSchema } from './booking.responses.js';
 // ── Create Booking Request ──
 // `customerId` comes from the authenticated CLIENT. `endAt` (startAt + service
 // duration) and `priceAtBooking` (service price) are computed server-side.
+// Without `staffId`, the first available professional is assigned.
 
 export const CreateBookingRequest = z.object({
   serviceId: uuidId('service ID'),
+  staffId: uuidId('staff member ID').optional(),
   startAt: datetimeField.refine((value) => new Date(value).getTime() > Date.now(), {
     message: 'startAt must be in the future',
   }),
@@ -23,7 +25,18 @@ export const UpdateBookingStatusRequest = z.object({
   status: BookingStatusSchema.exclude(['PENDING']),
 }).strict();
 
+// ── Reschedule Booking Request ──
+// Customer or owner moves the booking; `endAt` is recomputed server-side.
+
+export const RescheduleBookingRequest = z.object({
+  startAt: datetimeField.refine((value) => new Date(value).getTime() > Date.now(), {
+    message: 'startAt must be in the future',
+  }),
+  staffId: uuidId('staff member ID').nullable().optional(),
+}).strict();
+
 // ── Booking ID Param ──
+// Also used by POST /bookings/:id/confirm-presence (no body).
 
 export const BookingIdParam = z.object({
   id: uuidId('booking ID'),
@@ -36,6 +49,7 @@ export const BookingListQuery = z.object({
   status: BookingStatusSchema.optional(),
   serviceId: uuidId('service ID').optional(),
   shopId: uuidId('shop ID').optional(),
+  staffId: uuidId('staff member ID').optional(),
   from: datetimeField.optional(),
   to: datetimeField.optional(),
 });
@@ -44,5 +58,6 @@ export const BookingListQuery = z.object({
 
 export type CreateBookingInput = z.infer<typeof CreateBookingRequest>;
 export type UpdateBookingStatusInput = z.infer<typeof UpdateBookingStatusRequest>;
+export type RescheduleBookingInput = z.infer<typeof RescheduleBookingRequest>;
 export type BookingIdParamInput = z.infer<typeof BookingIdParam>;
 export type BookingListQueryInput = z.infer<typeof BookingListQuery>;

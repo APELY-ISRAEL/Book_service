@@ -18,6 +18,8 @@ export type DayOfWeekType = z.infer<typeof DayOfWeekSchema>;
 export const AvailabilityResponse = z.object({
   id: z.string().uuid(),
   shopId: z.string().uuid(),
+  /* null = opening hours of the whole shop. */
+  staffId: z.string().uuid().nullable(),
   dayOfWeek: DayOfWeekSchema,
   startTime: z.string(),
   endTime: z.string(),
@@ -39,6 +41,8 @@ export const AvailableSlotsResponse = z.object({
   slots: z.array(z.object({
     startAt: z.string().datetime({ offset: true }),
     endAt: z.string().datetime({ offset: true }),
+    /* Professionals free on this slot, when staff is managed. */
+    staffIds: z.array(z.string().uuid()).optional(),
   })),
 });
 

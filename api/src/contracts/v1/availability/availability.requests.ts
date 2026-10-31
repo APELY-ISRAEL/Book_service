@@ -20,8 +20,10 @@ const endAfterStart = (value: { startTime?: string | undefined; endTime?: string
 // ── Availability fields ──
 // `shopId` comes from the route (/shops/:shopId/availabilities), not the body.
 // `specificDate` set → the slot applies to that date only (exception/override).
+// `staffId` set → hours of that professional; omitted → hours of the whole shop.
 
 const availabilityFields = {
+  staffId: uuidId('staff member ID'),
   dayOfWeek: DayOfWeekSchema,
   startTime: timeField,
   endTime: timeField,
@@ -33,6 +35,7 @@ const availabilityFields = {
 
 export const CreateAvailabilityRequest = z.object({
   ...availabilityFields,
+  staffId: availabilityFields.staffId.optional(),
   specificDate: availabilityFields.specificDate.optional(),
   isActive: availabilityFields.isActive.default(true),
 }).strict().superRefine(endAfterStart);
@@ -41,6 +44,7 @@ export const CreateAvailabilityRequest = z.object({
 
 export const UpdateAvailabilityRequest = z.object({
   ...availabilityFields,
+  staffId: availabilityFields.staffId.nullable(),
   specificDate: availabilityFields.specificDate.nullable(),
 }).partial().strict().superRefine(endAfterStart);
 
@@ -53,6 +57,7 @@ export const AvailabilityIdParam = z.object({
 // ── Availability List Query ──
 
 export const AvailabilityListQuery = z.object({
+  staffId: uuidId('staff member ID').optional(),
   dayOfWeek: DayOfWeekSchema.optional(),
   specificDate: dateField.optional(),
   isActive: booleanQuery.optional(),
@@ -65,6 +70,7 @@ export const AvailabilityListQuery = z.object({
 export const AvailableSlotsQuery = z.object({
   serviceId: uuidId('service ID'),
   date: dateField,
+  staffId: uuidId('staff member ID').optional(),
 });
 
 // ── Type exports ──

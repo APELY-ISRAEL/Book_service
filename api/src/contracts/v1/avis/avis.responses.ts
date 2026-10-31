@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { paginated } from '../shared/pagination.js';
 
+// ── Moderation Status ──
+// null = never reported. An owner reports a review, an admin keeps or removes it.
+
+export const ModerationStatusSchema = z.enum(['reported', 'kept', 'removed']);
+export type ModerationStatusType = z.infer<typeof ModerationStatusSchema>;
+
 // ── Avis Response ──
 
 export const AvisResponse = z.object({
@@ -8,6 +14,9 @@ export const AvisResponse = z.object({
   bookingId: z.string().uuid(),
   rating: z.number().int(),
   comment: z.string().nullable(),
+  moderationStatus: ModerationStatusSchema.nullable(),
+  reportedAt: z.string().datetime().nullable(),
+  reportReason: z.string().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

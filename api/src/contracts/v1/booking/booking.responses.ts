@@ -18,11 +18,15 @@ export const BookingResponse = z.object({
   id: z.string().uuid(),
   customerId: z.string().uuid(),
   serviceId: z.string().uuid(),
+  /* null = no preference, first available professional. */
+  staffId: z.string().uuid().nullable(),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
   priceAtBooking: z.number(),
   status: BookingStatusSchema,
   comment: z.string().nullable(),
+  /* « Confirmer ma présence » from the day-before reminder. */
+  presenceConfirmedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

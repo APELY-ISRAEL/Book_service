@@ -27,6 +27,7 @@ export class PgNotificationRepo implements INotificationRepo {
     const whereClause = and(
       eq(notifications.userId, userId),
       query.isRead !== undefined ? eq(notifications.isRead, query.isRead) : undefined,
+      query.type ? eq(notifications.type, query.type) : undefined,
     );
 
     const countResult = await this.db

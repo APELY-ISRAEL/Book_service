@@ -1,14 +1,33 @@
 import { z } from 'zod';
 import { paginated } from '../shared/pagination.js';
 
+// ── Notification Type ──
+
+export const NotificationTypeSchema = z.enum([
+  'general',
+  'booking_created',
+  'booking_confirmed',
+  'booking_rejected',
+  'booking_cancelled',
+  'booking_reminder',
+  'slot_released',
+  'subscription',
+]);
+export type NotificationTypeType = z.infer<typeof NotificationTypeSchema>;
+
 // ── Notification Response ──
+// Recipient: a user (`userId`) or an admin (`adminId`), never both.
 
 export const NotificationResponse = z.object({
   id: z.string().uuid(),
-  userId: z.string().uuid(),
+  userId: z.string().uuid().nullable(),
+  adminId: z.string().uuid().nullable(),
   bookingId: z.string().uuid().nullable(),
+  type: NotificationTypeSchema,
   title: z.string(),
   message: z.string(),
+  /* Page to open on click (web), e.g. `/reservations`. */
+  link: z.string().nullable(),
   isRead: z.boolean(),
   createdAt: z.string().datetime(),
 });

@@ -11,6 +11,8 @@ export const CreateUserRequest = z.object({
   phone: phoneSchema,
   email: emailField,
   password: strongPassword,
+  // Ville affichée dans « Autour de vous » (mobile).
+  city: z.string().trim().min(2, 'City must be at least 2 characters').max(100).optional(),
   // Account type chosen at signup: customer or shop owner.
   role: z.enum(['CLIENT', 'PROPRIETAIRE']).default('CLIENT'),
 });

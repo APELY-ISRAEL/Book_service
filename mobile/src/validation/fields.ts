@@ -1,4 +1,4 @@
-import { getCountryByCca2, isValidPhoneNumber } from 'rn-international-phone-number';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import { z } from 'zod';
 
 /** Same rules as api/src/contracts/v1/shared/fields.ts, with French messages. */
@@ -13,14 +13,17 @@ export const emailField = z
 export const nameField = (label: string) =>
   z.string().trim().min(2, `${label} : 2 caractères minimum.`).max(50, `${label} : 50 caractères maximum.`);
 
-/** Checks `phone` (national number) against the country picked in `phoneCountry`. */
+/**
+ * Checks `phone` (national number) against the country picked in `phoneCountry`.
+ * Any country: only the length has to fit, like the API (`isPossible`).
+ */
 export function phoneSchema(v: { phone: string; phoneCountry: string }, ctx: z.RefinementCtx) {
   if (!v.phone.trim()) {
     ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Le numéro de portable est requis.' });
     return;
   }
-  const country = getCountryByCca2(v.phoneCountry);
-  if (!country || !isValidPhoneNumber(v.phone, country)) {
+  const phone = parsePhoneNumberFromString(v.phone, v.phoneCountry as CountryCode);
+  if (!phone?.isPossible()) {
     ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Numéro de portable invalide.' });
   }
 }

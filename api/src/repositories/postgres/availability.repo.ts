@@ -27,6 +27,7 @@ export class PgAvailabilityRepo implements IAvailabilityRepo {
       .from(availabilitys)
       .where(and(
         eq(availabilitys.shopId, shopId),
+        query.staffId ? eq(availabilitys.staffId, query.staffId) : undefined,
         query.dayOfWeek ? eq(availabilitys.dayOfWeek, query.dayOfWeek) : undefined,
         query.specificDate ? eq(availabilitys.specificDate, query.specificDate) : undefined,
         query.isActive !== undefined ? eq(availabilitys.isActive, query.isActive) : undefined,
@@ -34,12 +35,16 @@ export class PgAvailabilityRepo implements IAvailabilityRepo {
       .orderBy(asc(availabilitys.specificDate), dayOrder, asc(availabilitys.startTime));
   }
 
-  async findForDate(shopId: string, date: string, dayOfWeek: DayOfWeek): Promise<AvailabilityEntity[]> {
+  async findForDate(shopId: string, date: string, dayOfWeek: DayOfWeek, staffId: string | null = null): Promise<AvailabilityEntity[]> {
+    // Hours of one professional, or of the whole shop (rows without staff).
+    const owner = staffId ? eq(availabilitys.staffId, staffId) : isNull(availabilitys.staffId);
+
     const overrides = await this.db
       .select()
       .from(availabilitys)
       .where(and(
         eq(availabilitys.shopId, shopId),
+        owner,
         eq(availabilitys.specificDate, date),
       ))
       .orderBy(asc(availabilitys.startTime));
@@ -51,6 +56,7 @@ export class PgAvailabilityRepo implements IAvailabilityRepo {
       .from(availabilitys)
       .where(and(
         eq(availabilitys.shopId, shopId),
+        owner,
         eq(availabilitys.dayOfWeek, dayOfWeek),
         isNull(availabilitys.specificDate),
         eq(availabilitys.isActive, true),

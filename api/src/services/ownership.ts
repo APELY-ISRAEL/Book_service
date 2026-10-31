@@ -1,4 +1,4 @@
-import type { IServiceRepo, IShopRepo, ServiceEntity, ShopEntity } from '../repositories/interfaces.js';
+import type { IServiceRepo, IShopRepo, IStaffMemberRepo, ServiceEntity, ShopEntity, StaffMemberEntity } from '../repositories/interfaces.js';
 import { AppError } from '../lib/errors.js';
 
 // ── Ownership checks shared by the shop-scoped services ──
@@ -32,4 +32,22 @@ export async function requireOwnedService(
   const service = await requireService(serviceRepo, serviceId);
   const shop = await requireOwnedShop(shopRepo, service.shopId, userId);
   return { service, shop };
+}
+
+export async function requireStaff(staffRepo: IStaffMemberRepo, staffId: string): Promise<StaffMemberEntity> {
+  const member = await staffRepo.findById(staffId);
+  if (!member) throw new AppError('Staff member not found', 404);
+  return member;
+}
+
+/** The staff member and its shop, if `userId` owns the shop. */
+export async function requireOwnedStaff(
+  staffRepo: IStaffMemberRepo,
+  shopRepo: IShopRepo,
+  staffId: string,
+  userId: string,
+): Promise<{ member: StaffMemberEntity; shop: ShopEntity }> {
+  const member = await requireStaff(staffRepo, staffId);
+  const shop = await requireOwnedShop(shopRepo, member.shopId, userId);
+  return { member, shop };
 }

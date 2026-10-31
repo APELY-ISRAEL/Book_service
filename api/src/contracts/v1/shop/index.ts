@@ -14,10 +14,12 @@ export type {
 } from './shop.requests.js';
 
 export {
+  ShopStatusSchema,
   ShopResponse,
   PaginatedShopsResponse,
 } from './shop.responses.js';
 export type {
+  ShopStatusType,
   ShopResponseType,
   PaginatedShopsResponseType,
 } from './shop.responses.js';
