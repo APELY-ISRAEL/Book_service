@@ -18,8 +18,8 @@ interface WeekCalendarProps {
   days: CalendarDay[];
   today: string;
   appointments: Appointment[];
-  services: Service[];
-  team: TeamMember[];
+  services: Pick<Service, "id" | "durationMinutes">[];
+  team: Pick<TeamMember, "id" | "name" | "color">[];
   onSelect: (appointment: Appointment) => void;
 }
 

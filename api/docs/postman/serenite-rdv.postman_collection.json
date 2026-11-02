@@ -23,7 +23,7 @@
     },
     {
       "key": "otpCode",
-      "value": "123456"
+      "value": ""
     },
     {
       "key": "password",
@@ -1610,6 +1610,49 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"Salon Test\",\n  \"description\": \"Salon de coiffure au centre de Paris\",\n  \"address\": \"1 rue de Paris\",\n  \"postalCode\": \"75001\",\n  \"ville\": \"Paris\",\n  \"phone\": \"+33140000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 Admin valide le salon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/shops/{{shopId}}/status?api-version={{apiVersion}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

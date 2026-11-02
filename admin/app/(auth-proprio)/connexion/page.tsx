@@ -9,15 +9,23 @@ export default function ConnexionPage() {
       title="Connexion"
       description="Connectez-vous pour gérer votre établissement."
       footer={
-        <p className="text-center text-sm text-muted-foreground">
-          Équipe Sérénité RDV ?{" "}
-          <Link href="/login" className="font-semibold text-primary hover:underline">
-            Console plateforme
-          </Link>
-        </p>
+        <div className="flex flex-col gap-2 text-center text-sm text-muted-foreground">
+          <p>
+            Pas encore de compte ?{" "}
+            <Link href="/inscription" className="font-semibold text-primary hover:underline">
+              Créer mon compte
+            </Link>
+          </p>
+          <p>
+            Équipe Sérénité RDV ?{" "}
+            <Link href="/login" className="font-semibold text-primary hover:underline">
+              Console plateforme
+            </Link>
+          </p>
+        </div>
       }
     >
-      <LoginForm redirectTo="/dashboard" forgotHref="/mot-de-passe-oublie" />
+      <LoginForm space="owner" redirectTo="/dashboard" forgotHref="/mot-de-passe-oublie" />
     </AuthLayout>
   );
 }

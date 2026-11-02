@@ -263,7 +263,7 @@ export const shops = pgTable(
     longitude: numeric('longitude', {precision: 10,scale: 7,mode: 'number',}),
     phone: text('phone'),
     // `pending` tant que la plateforme n'a pas validé l'établissement.
-    status: shopStatusEnum('status').notNull().default('active'),
+    status: shopStatusEnum('status').notNull().default('pending'),
     // Désactivé, les clients ne peuvent plus réserver dans l'application.
     isOnlineBookingEnabled: boolean('is_online_booking_enabled').notNull().default(true),
     // Badge « vérifié » affiché dans l'application.

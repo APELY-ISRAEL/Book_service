@@ -1,40 +1,75 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { NoShop, useOwner } from "@/components/proprietaire/owner-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { api, errorMessage } from "@/lib/api";
 import { formatDuration, formatEuro } from "@/lib/format";
-import { SERVICES, TEAM } from "@/mocks/proprietaire";
-import type { Service } from "@/types/proprietaire";
+import { useApi } from "@/lib/use-api";
+import type { ApiStaffMember, Service } from "@/types/proprietaire";
+
+type ApiService = Omit<Service, "description" | "memberIds"> & { description: string | null };
 
 const EMPTY: Service = { id: "", name: "", description: "", price: 0, durationMinutes: 30, isActive: true, memberIds: [] };
 
 export default function ServicesPage() {
-  const [services, setServices] = useState(SERVICES);
+  const { shop } = useOwner();
+  if (!shop) return <NoShop />;
+  return <ShopServices key={shop.id} shopId={shop.id} />;
+}
+
+function ShopServices({ shopId }: { shopId: string }) {
+  const { data: apiServices, error: loadError, reload } = useApi<ApiService[]>(`/me/shops/${shopId}/services`);
+  const { data: staff, reload: reloadStaff } = useApi<ApiStaffMember[]>(`/shops/${shopId}/staff`);
   const [editing, setEditing] = useState<Service | null>(null);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  // Staff members carry the services they perform.
+  const services: Service[] | undefined = apiServices?.map((service) => ({
+    ...service,
+    description: service.description ?? "",
+    memberIds: (staff ?? []).filter((member) => member.serviceIds?.includes(service.id)).map((member) => member.id),
+  }));
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing) return;
-    if (editing.name.trim().length < 2 || editing.memberIds.length === 0) {
-      return setError("Donnez un nom au service et choisissez au moins un professionnel.");
-    }
-    // API: POST /shops/:shopId/services or PATCH /services/:id
-    setServices(
-      editing.id
-        ? services.map((service) => (service.id === editing.id ? editing : service))
-        : [...services, { ...editing, id: crypto.randomUUID() }],
-    );
-    setEditing(null);
+    if (editing.name.trim().length < 2) return setError("Donnez un nom au service.");
     setError("");
+    setSaving(true);
+    const description = editing.description.trim();
+    const fields = { name: editing.name.trim(), price: editing.price, durationMinutes: editing.durationMinutes };
+    try {
+      const saved = editing.id
+        ? await api<ApiService>(`/services/${editing.id}`, { method: "PATCH", body: { ...fields, description: description || null } })
+        : await api<ApiService>(`/shops/${shopId}/services`, { method: "POST", body: { ...fields, description: description || undefined } });
+      await api(`/services/${saved.id}/staff`, { method: "PUT", body: { staffIds: editing.memberIds } });
+      reload();
+      reloadStaff();
+      setEditing(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setSaving(false);
+  }
+
+  async function setOnline(service: Service, isActive: boolean) {
+    setError("");
+    try {
+      await api(`/services/${service.id}`, { method: "PATCH", body: { isActive } });
+      reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
   }
 
   function toggleMember(memberId: string, checked: boolean) {
@@ -50,49 +85,70 @@ export default function ServicesPage() {
           <h1 className="text-2xl font-extrabold">Services & tarifs</h1>
           <p className="text-muted-foreground">Ce que vos clients peuvent réserver en ligne.</p>
         </div>
-        <Button onClick={() => setEditing(EMPTY)}>Ajouter un service</Button>
+        <Button
+          onClick={() => {
+            setError("");
+            setEditing(EMPTY);
+          }}
+        >
+          Ajouter un service
+        </Button>
       </div>
 
-      <Card className="py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Service</TableHead>
-              <TableHead>Durée</TableHead>
-              <TableHead>Prix</TableHead>
-              <TableHead>Équipe</TableHead>
-              <TableHead>En ligne</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {services.map((service) => (
-              <TableRow key={service.id}>
-                <TableCell>
-                  <p className="font-bold">{service.name}</p>
-                  <p className="text-xs text-muted-foreground">{service.description}</p>
-                </TableCell>
-                <TableCell>{formatDuration(service.durationMinutes)}</TableCell>
-                <TableCell>{formatEuro(service.price)}</TableCell>
-                <TableCell>{TEAM.filter((member) => service.memberIds.includes(member.id)).map((member) => member.name).join(", ")}</TableCell>
-                <TableCell>
-                  {/* API: PATCH /services/:id { isActive } */}
-                  <Switch
-                    checked={service.isActive}
-                    onCheckedChange={(isActive) => setServices(services.map((item) => (item.id === service.id ? { ...item, isActive } : item)))}
-                    aria-label={`${service.name} en ligne`}
-                  />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(service)}>
-                    Modifier
-                  </Button>
-                </TableCell>
+      {(loadError || (error && !editing)) && <p role="alert">{loadError || error}</p>}
+      {!services && !loadError && <p className="text-muted-foreground">Chargement…</p>}
+
+      {services && (
+        <Card className="py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Service</TableHead>
+                <TableHead>Durée</TableHead>
+                <TableHead>Prix</TableHead>
+                <TableHead>Équipe</TableHead>
+                <TableHead>En ligne</TableHead>
+                <TableHead />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+            </TableHeader>
+            <TableBody>
+              {services.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                    Aucun service pour le moment.
+                  </TableCell>
+                </TableRow>
+              )}
+              {services.map((service) => (
+                <TableRow key={service.id}>
+                  <TableCell>
+                    <p className="font-bold">{service.name}</p>
+                    <p className="text-xs text-muted-foreground">{service.description}</p>
+                  </TableCell>
+                  <TableCell>{formatDuration(service.durationMinutes)}</TableCell>
+                  <TableCell>{formatEuro(service.price)}</TableCell>
+                  <TableCell>{(staff ?? []).filter((member) => service.memberIds.includes(member.id)).map((member) => member.name).join(", ")}</TableCell>
+                  <TableCell>
+                    <Switch checked={service.isActive} onCheckedChange={(isActive) => setOnline(service, isActive)} aria-label={`${service.name} en ligne`} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setError("");
+                        setEditing(service);
+                      }}
+                    >
+                      Modifier
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>
@@ -122,7 +178,8 @@ export default function ServicesPage() {
                 </div>
                 <Field>
                   <FieldLabel>Professionnels</FieldLabel>
-                  {TEAM.map((member) => (
+                  {(staff ?? []).length === 0 && <FieldDescription>Ajoutez d&apos;abord vos professionnels depuis la page Équipe.</FieldDescription>}
+                  {(staff ?? []).map((member) => (
                     <Field key={member.id} orientation="horizontal">
                       <Checkbox id={`member-${member.id}`} checked={editing.memberIds.includes(member.id)} onCheckedChange={(checked) => toggleMember(member.id, checked)} />
                       <FieldLabel htmlFor={`member-${member.id}`} className="font-normal">
@@ -136,7 +193,7 @@ export default function ServicesPage() {
             </form>
           )}
           <DialogFooter>
-            <Button type="submit" form="service-form">
+            <Button type="submit" form="service-form" disabled={saving}>
               Enregistrer
             </Button>
           </DialogFooter>

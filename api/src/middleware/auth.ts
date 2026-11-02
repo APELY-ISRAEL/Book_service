@@ -18,7 +18,7 @@ export function assertUserAuthConfig(): void {
 
 export function getAccessTokenTtlSeconds(): number {
   const configured = Number(process.env.JWT_ACCESS_TTL_SECONDS);
-  return Number.isFinite(configured) && configured > 0 ? configured : 15 * 60;
+  return Number.isFinite(configured) && configured > 0 ? configured : 24 * 60 * 60;
 }
 
 declare module 'fastify' {

@@ -25,7 +25,8 @@ export interface PlatformUser {
   createdAt: string;
 }
 
-export type ShopStatus = "active" | "trial" | "suspended";
+/** Same values as `ShopStatusSchema` on the API. */
+export type ShopStatus = "pending" | "active" | "suspended";
 
 export interface PlatformShop {
   id: string;

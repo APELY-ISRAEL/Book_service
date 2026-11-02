@@ -16,13 +16,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { api, clearSession, getSession } from "@/lib/api";
 import { initials } from "@/lib/format";
-import { NOTIFICATIONS, OWNER } from "@/mocks/proprietaire";
+import { NOTIFICATIONS } from "@/mocks/proprietaire";
+import { useOwner } from "./owner-context";
+import { ShopSwitcher } from "./shop-switcher";
 import { OwnerNavLinks } from "./sidebar";
 
+function logout() {
+  const session = getSession();
+  if (session) api("/auth/logout", { method: "POST", body: { refreshToken: session.refreshToken } }).catch(() => {});
+  clearSession();
+}
+
 export function OwnerTopbar() {
+  const { user } = useOwner();
   const [menuOpen, setMenuOpen] = useState(false);
-  const name = `${OWNER.firstName} ${OWNER.lastName}`;
+  const name = `${user.firstName} ${user.lastName}`;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-card px-4 sm:px-6">
@@ -38,6 +48,7 @@ export function OwnerTopbar() {
         </SheetContent>
       </Sheet>
 
+      <ShopSwitcher />
       <div className="flex-1" />
 
       <Button render={<Link href="/agenda" />} nativeButton={false} className="hidden sm:inline-flex">
@@ -51,7 +62,7 @@ export function OwnerTopbar() {
           <Avatar size="sm">
             <AvatarFallback>{initials(name)}</AvatarFallback>
           </Avatar>
-          <span className="hidden text-sm font-bold sm:inline">{OWNER.firstName}</span>
+          <span className="hidden text-sm font-bold sm:inline">{user.firstName}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuGroup>
@@ -65,8 +76,7 @@ export function OwnerTopbar() {
             <Settings />
             Paramètres
           </DropdownMenuItem>
-          {/* API: clear the session before leaving. */}
-          <DropdownMenuItem variant="destructive" render={<Link href="/connexion" />}>
+          <DropdownMenuItem variant="destructive" render={<Link href="/connexion" />} onClick={logout}>
             <LogOut />
             Se déconnecter
           </DropdownMenuItem>

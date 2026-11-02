@@ -54,9 +54,9 @@ export const ACTIVITY = [
 export const SHOPS: PlatformShop[] = [
   { id: "sh-01", name: "Atelier Coiffure & Barbier", ville: "Paris 6e", category: "Coiffure & beauté", ownerName: "Julien Moreau", plan: "Pro", status: "active", bookingsLast30Days: 186 },
   { id: "sh-02", name: "Studio Lumière", ville: "Bordeaux", category: "Coiffure & beauté", ownerName: "Inès Robert", plan: "Pro", status: "active", bookingsLast30Days: 142 },
-  { id: "sh-03", name: "Espace Focus", ville: "Lille", category: "Espaces d'étude", ownerName: "Thomas Petit", plan: "Essentiel", status: "trial", bookingsLast30Days: 23 },
+  { id: "sh-03", name: "Espace Focus", ville: "Lille", category: "Espaces d'étude", ownerName: "Thomas Petit", plan: "Essentiel", status: "pending", bookingsLast30Days: 23 },
   { id: "sh-04", name: "Barber Club Marais", ville: "Paris 3e", category: "Coiffure & beauté", ownerName: "Hugo Garnier", plan: "Réseau", status: "active", bookingsLast30Days: 412 },
-  { id: "sh-05", name: "Coach Maya", ville: "Lyon", category: "Coaching & sport", ownerName: "Maya Diallo", plan: "Essentiel", status: "trial", bookingsLast30Days: 6 },
+  { id: "sh-05", name: "Coach Maya", ville: "Lyon", category: "Coaching & sport", ownerName: "Maya Diallo", plan: "Essentiel", status: "pending", bookingsLast30Days: 6 },
   { id: "sh-06", name: "Move & Breathe", ville: "Nantes", category: "Coaching & sport", ownerName: "Claire Lefèvre", plan: "Pro", status: "active", bookingsLast30Days: 97 },
   { id: "sh-07", name: "Salon Éclat", ville: "Marseille", category: "Coiffure & beauté", ownerName: "Nadia Haddad", plan: "Pro", status: "suspended", bookingsLast30Days: 0 },
 ];

@@ -11,6 +11,16 @@ export function addDays(day: string, amount: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** Local date → "YYYY-MM-DD" */
+export function toDay(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Monday of the week of `day`. */
+export function mondayOf(day: string) {
+  return addDays(day, -((parseDay(day).getDay() + 6) % 7));
+}
+
 export function toMinutes(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;

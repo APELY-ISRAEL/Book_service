@@ -5,6 +5,7 @@ import type {
   IServiceRepo,
   IShopClosureRepo,
   IShopRepo,
+  IShopSettingsRepo,
   IStaffMemberRepo,
   ServiceEntity,
 } from '../repositories/interfaces.js';
@@ -17,6 +18,7 @@ export class AvailabilityError extends AppError {}
 
 /** Granularity of the start times offered to customers. */
 const SLOT_STEP_MINUTES = Number(process.env.SLOT_STEP_MINUTES) > 0 ? Number(process.env.SLOT_STEP_MINUTES) : 15;
+const HOUR_MS = 60 * 60 * 1000;
 
 export interface TimeSlot {
   startAt: Date;
@@ -40,6 +42,7 @@ export class AvailabilityService {
     private bookingRepo: IBookingRepo,
     private staffRepo: IStaffMemberRepo,
     private closureRepo: IShopClosureRepo,
+    private settingsRepo: IShopSettingsRepo,
   ) {}
 
   async list(shopId: string, query: AvailabilityListQueryInput): Promise<AvailabilityEntity[]> {
@@ -86,7 +89,7 @@ export class AvailabilityService {
 
   // ── Booking slots ──
 
-  /** Free start times for a service on a date (shop-local), excluding past and taken slots. */
+  /** Free start times for a service on a date (shop-local): only what a customer can actually book. */
   async getAvailableSlots(query: AvailableSlotsQueryInput) {
     const service = await requireService(this.serviceRepo, query.serviceId);
     if (!service.isActive) throw new AvailabilityError('Service is not available', 400);
@@ -96,7 +99,11 @@ export class AvailabilityService {
     const dayStart = localToUtc(query.date, 0);
     const dayEnd = localToUtc(query.date, 24 * 60);
     const taken = await this.bookingRepo.findActiveOverlapping(service.shopId, dayStart, dayEnd);
+    const settings = await this.settingsRepo.findOrCreate(service.shopId);
     const now = Date.now();
+    // Same limits as BookingService.assertBookable.
+    const earliest = now + settings.minNoticeHours * HOUR_MS;
+    const latest = now + settings.bookingHorizonDays * 24 * HOUR_MS;
 
     const slots: TimeSlot[] = [];
     for (const window of windows) {
@@ -105,7 +112,7 @@ export class AvailabilityService {
       for (let start = open; start + service.durationMinutes <= close; start += SLOT_STEP_MINUTES) {
         const startAt = localToUtc(query.date, start);
         const endAt = new Date(startAt.getTime() + service.durationMinutes * 60_000);
-        if (startAt.getTime() <= now) continue;
+        if (startAt.getTime() <= now || startAt.getTime() < earliest || startAt.getTime() > latest) continue;
         if (taken.some((booking) => booking.startAt < endAt && booking.endAt > startAt)) continue;
         slots.push({ startAt, endAt });
       }

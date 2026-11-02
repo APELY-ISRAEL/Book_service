@@ -52,6 +52,8 @@ const app = Fastify({
 
 await app.register(cors, {
   origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()) : true,
+  // The default only allows GET, HEAD and POST: browsers would block the other routes.
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
 });
 await app.register(zodValidationPlugin);
 await app.register(swaggerPlugin);

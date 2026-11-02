@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
 import { isActive, OWNER_NAV } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { SHOP } from "@/mocks/proprietaire";
+import { useOwner } from "./owner-context";
 
 /** Pages of the owner space. Also used in the mobile menu (topbar). */
 export function OwnerNavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -33,6 +33,8 @@ export function OwnerNavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function OwnerSidebar() {
+  const { shop } = useOwner();
+
   return (
     <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-6 border-r bg-card p-4 lg:flex">
       <div className="flex items-center gap-3 px-2">
@@ -41,7 +43,7 @@ export function OwnerSidebar() {
         </span>
         <div className="flex min-w-0 flex-col">
           <span className="font-extrabold">Sérénité RDV</span>
-          <span className="truncate text-xs text-muted-foreground">{SHOP.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{shop?.name}</span>
         </div>
       </div>
       <OwnerNavLinks />

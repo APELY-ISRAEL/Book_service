@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { api, errorMessage } from "@/lib/api";
 import { isStrongPassword, STRONG_PASSWORD_HINT } from "@/lib/validation";
 import { PasswordInput } from "./password-input";
 
@@ -38,8 +39,16 @@ export function ResetPasswordForm({ mode }: ResetPasswordFormProps) {
     }
     if (password !== confirm) return setError("Les deux mots de passe ne correspondent pas.");
     setError("");
-    // API: POST /admin/auth/reset-password { token, newPassword }, /admin/auth/activate { token, password }
-    // or POST /auth/reset-password { email, code, newPassword }.
+    if (isOwner) {
+      try {
+        await api("/auth/reset-password", { method: "POST", body: { email, code, newPassword: password } });
+        setDone(true);
+      } catch (err) {
+        setError(errorMessage(err, { 400: "Ce code est incorrect ou a expiré." }));
+      }
+      return;
+    }
+    // API: POST /admin/auth/reset-password { token, newPassword }, /admin/auth/activate { token, password }.
     await new Promise((resolve) => setTimeout(resolve, 500));
     setDone(true);
   }
@@ -63,7 +72,16 @@ export function ResetPasswordForm({ mode }: ResetPasswordFormProps) {
         <p role="status" className="rounded-lg border bg-card p-4 text-sm">
           {mode === "activate" ? "Votre compte est activé." : "Votre mot de passe est modifié."} Vous pouvez vous connecter.
         </p>
-        <Button render={<Link href={loginHref} />} nativeButton={false}>
+        <Button
+          render={<Link href={loginHref} />}
+          nativeButton={false}
+          onClick={() => {
+            setCode("");
+            setPassword("");
+            setConfirm("");
+            setDone(false);
+          }}
+        >
           Se connecter
         </Button>
       </div>

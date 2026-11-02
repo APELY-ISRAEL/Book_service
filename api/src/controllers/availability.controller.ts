@@ -27,6 +27,7 @@ export async function availabilityController(app: FastifyInstance) {
     app.bookingRepo,
     app.staffMemberRepo,
     app.shopClosureRepo,
+    app.shopSettingsRepo,
   );
   const ownerOnly = [authGuard, requireRole('PROPRIETAIRE')];
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { api, errorMessage } from "@/lib/api";
 import { isValidEmail } from "@/lib/validation";
 
 interface ForgotPasswordFormProps {
@@ -24,10 +25,18 @@ export function ForgotPasswordForm({ space }: ForgotPasswordFormProps) {
     event.preventDefault();
     if (!isValidEmail(email)) return setError("Saisissez une adresse e-mail valide.");
     setError("");
-    // API: POST /admin/auth/forgot-password (admins) or POST /auth/forgot-password (owners).
+    if (space === "owner") {
+      try {
+        await api("/auth/forgot-password", { method: "POST", body: { email: email.trim() } });
+        router.push(`/nouveau-mot-de-passe?email=${encodeURIComponent(email.trim())}`);
+      } catch (err) {
+        setError(errorMessage(err));
+      }
+      return;
+    }
+    // API: POST /admin/auth/forgot-password.
     await new Promise((resolve) => setTimeout(resolve, 500));
-    if (space === "owner") router.push(`/nouveau-mot-de-passe?email=${encodeURIComponent(email.trim())}`);
-    else setSent(true);
+    setSent(true);
   }
 
   if (sent) {

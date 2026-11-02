@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { NoShop, useOwner } from "@/components/proprietaire/owner-context";
 import { WeekCalendar } from "@/components/proprietaire/week-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,11 +12,12 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addDays, formatDay, parseDay } from "@/lib/dates";
+import { api, errorMessage } from "@/lib/api";
+import { addDays, formatDay, mondayOf, parseDay, toDay } from "@/lib/dates";
 import { BOOKING_STATUS_LABELS, formatDuration, formatEuro } from "@/lib/format";
-import { APPOINTMENTS, CLOSURES, HOURS, SERVICES, TEAM, TODAY, WEEK_START } from "@/mocks/proprietaire";
+import { useApi } from "@/lib/use-api";
 import type { BookingStatus } from "@/types/admin";
-import type { DayOfWeek } from "@/types/proprietaire";
+import type { ApiStaffMember, Appointment, DayHours, DayOfWeek } from "@/types/proprietaire";
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   MONDAY: "Lundi",
@@ -26,37 +28,182 @@ const DAY_LABELS: Record<DayOfWeek, string> = {
   SATURDAY: "Samedi",
   SUNDAY: "Dimanche",
 };
+const WEEK = Object.keys(DAY_LABELS) as DayOfWeek[];
+
+/** Lane of the bookings with no professional chosen. */
+const NO_PREFERENCE = { id: "no-preference", name: "Sans préférence", color: "#64748B" };
+
+interface AgendaBooking {
+  id: string;
+  serviceId: string;
+  staffId: string | null;
+  startAt: string;
+  priceAtBooking: number;
+  status: BookingStatus;
+  customer: { firstName: string; lastName: string };
+  service: { id: string; name: string; durationMinutes: number };
+  staff: { id: string; name: string; color: string } | null;
+}
+
+interface Availability {
+  id: string;
+  staffId: string | null;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  specificDate: string | null;
+  isActive: boolean;
+}
+
+interface Closure {
+  id: string;
+  fromDate: string;
+  toDate: string;
+  reason: string | null;
+}
+
+function toAppointment(booking: AgendaBooking): Appointment {
+  const start = new Date(booking.startAt);
+  return {
+    id: booking.id,
+    date: toDay(start),
+    start: `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`,
+    serviceId: booking.service.id,
+    memberId: booking.staff?.id ?? NO_PREFERENCE.id,
+    clientName: `${booking.customer.firstName} ${booking.customer.lastName}`,
+    status: booking.status,
+  };
+}
+
+/** Opening hours of the whole shop, one line per day. */
+function toHours(availabilities: Availability[]): DayHours[] {
+  return WEEK.map((day) => {
+    const window = weeklyWindows(availabilities, day)[0];
+    return {
+      day,
+      open: !!window?.isActive,
+      start: window?.startTime.slice(0, 5) ?? "09:00",
+      end: window?.endTime.slice(0, 5) ?? "18:00",
+    };
+  });
+}
+
+function weeklyWindows(availabilities: Availability[], day: DayOfWeek) {
+  return availabilities.filter((item) => !item.staffId && !item.specificDate && item.dayOfWeek === day);
+}
 
 export default function AgendaPage() {
-  const [appointments, setAppointments] = useState(APPOINTMENTS);
-  const [weekStart, setWeekStart] = useState(WEEK_START);
+  const { shop } = useOwner();
+  if (!shop) return <NoShop />;
+  return <ShopAgenda key={shop.id} shopId={shop.id} />;
+}
+
+function ShopAgenda({ shopId }: { shopId: string }) {
+  const today = useMemo(() => toDay(new Date()), []);
+  const [weekStart, setWeekStart] = useState(() => mondayOf(today));
+  const range = useMemo(
+    () => ({ from: parseDay(weekStart).toISOString(), to: parseDay(addDays(weekStart, 7)).toISOString() }),
+    [weekStart],
+  );
+  const { data: agenda, error: agendaError, reload: reloadAgenda } = useApi<{ bookings: AgendaBooking[] }>(`/shops/${shopId}/agenda`, range);
+  const { data: staff } = useApi<ApiStaffMember[]>(`/shops/${shopId}/staff`);
+  const { data: availabilities, reload: reloadHours } = useApi<Availability[]>(`/shops/${shopId}/availabilities`);
+  const { data: closures, reload: reloadClosures } = useApi<Closure[]>(`/shops/${shopId}/closures`);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hours, setHours] = useState(HOURS);
-  const [closures, setClosures] = useState(CLOSURES);
+  const [editedHours, setEditedHours] = useState<DayHours[] | null>(null);
   const [closure, setClosure] = useState({ from: "", to: "", reason: "" });
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const hours = editedHours ?? toHours(availabilities ?? []);
+  const bookings = useMemo(() => agenda?.bookings ?? [], [agenda]);
+  const appointments = useMemo(() => bookings.map(toAppointment), [bookings]);
+  const services = useMemo(() => bookings.map((booking) => booking.service), [bookings]);
+  // Bookings keep their professional even after they left the team.
+  const team = useMemo(() => {
+    const members = new Map((staff ?? []).map((member) => [member.id, { id: member.id, name: member.name, color: member.color }]));
+    for (const booking of bookings) {
+      if (booking.staff) members.set(booking.staff.id, booking.staff);
+      else members.set(NO_PREFERENCE.id, NO_PREFERENCE);
+    }
+    return [...members.values()];
+  }, [staff, bookings]);
 
   const days = hours.map((hour, index) => ({ ...hour, date: addDays(weekStart, index) }));
   const selected = appointments.find((appointment) => appointment.id === selectedId);
-  const selectedService = SERVICES.find((service) => service.id === selected?.serviceId);
+  const selectedBooking = bookings.find((booking) => booking.id === selectedId);
 
-  function setStatus(id: string, status: BookingStatus) {
-    // API: PATCH /bookings/:id/status { status }
-    setAppointments(appointments.map((appointment) => (appointment.id === id ? { ...appointment, status } : appointment)));
-    setSelectedId(null);
+  async function setStatus(id: string, status: BookingStatus) {
+    setError("");
+    try {
+      await api(`/bookings/${id}/status`, { method: "PATCH", body: { status } });
+      reloadAgenda();
+      setSelectedId(null);
+    } catch (err) {
+      setError(errorMessage(err, { 409: "Ce changement n'est pas possible pour ce rendez-vous pour le moment." }));
+    }
   }
 
   function updateDay(day: DayOfWeek, changes: { open?: boolean; start?: string; end?: string }) {
-    setHours(hours.map((hour) => (hour.day === day ? { ...hour, ...changes } : hour)));
+    setEditedHours(hours.map((hour) => (hour.day === day ? { ...hour, ...changes } : hour)));
     setSaved(false);
   }
 
-  function addClosure(event: FormEvent<HTMLFormElement>) {
+  /** Only the days that changed are written: their other windows are replaced by this one. */
+  async function saveHours() {
+    if (!availabilities) return;
+    setError("");
+    setSaving(true);
+    const before = toHours(availabilities);
+    try {
+      for (const hour of hours) {
+        const previous = before.find((item) => item.day === hour.day);
+        const unchanged = previous?.open === hour.open && (!hour.open || (previous.start === hour.start && previous.end === hour.end));
+        if (unchanged) continue;
+
+        const [first, ...others] = weeklyWindows(availabilities, hour.day);
+        for (const other of hour.open ? others : [first, ...others].filter(Boolean)) {
+          await api(`/availabilities/${other.id}`, { method: "DELETE" });
+        }
+        if (!hour.open) continue;
+        const times = { startTime: hour.start, endTime: hour.end };
+        if (first) await api(`/availabilities/${first.id}`, { method: "PATCH", body: { ...times, isActive: true } });
+        else await api(`/shops/${shopId}/availabilities`, { method: "POST", body: { ...times, dayOfWeek: hour.day } });
+      }
+      setSaved(true);
+    } catch (err) {
+      setError(errorMessage(err, { 400: "Vérifiez les horaires : la fermeture doit être après l'ouverture." }));
+    }
+    reloadHours();
+    setSaving(false);
+  }
+
+  async function addClosure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!closure.from) return;
-    setClosures([...closures, { id: crypto.randomUUID(), from: closure.from, to: closure.to || closure.from, reason: closure.reason || "Fermeture" }]);
-    setClosure({ from: "", to: "", reason: "" });
-    setSaved(false);
+    setError("");
+    try {
+      await api(`/shops/${shopId}/closures`, {
+        method: "POST",
+        body: { fromDate: closure.from, toDate: closure.to || closure.from, reason: closure.reason.trim() || undefined },
+      });
+      setClosure({ from: "", to: "", reason: "" });
+      reloadClosures();
+    } catch (err) {
+      setError(errorMessage(err, { 400: "Vérifiez les dates : la fin ne peut pas être avant le début." }));
+    }
+  }
+
+  async function removeClosure(id: string) {
+    setError("");
+    try {
+      await api(`/closures/${id}`, { method: "DELETE" });
+      reloadClosures();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
   }
 
   return (
@@ -65,6 +212,8 @@ export default function AgendaPage() {
         <h1 className="text-2xl font-extrabold">Agenda & horaires</h1>
         <p className="text-muted-foreground">Les rendez-vous de l&apos;équipe et vos horaires d&apos;ouverture.</p>
       </div>
+
+      {(agendaError || error) && <p role="alert">{agendaError || error}</p>}
 
       <Tabs defaultValue="agenda">
         <TabsList>
@@ -81,7 +230,7 @@ export default function AgendaPage() {
             <Button variant="outline" size="icon" aria-label="Semaine suivante" onClick={() => setWeekStart(addDays(weekStart, 7))}>
               <ChevronRight />
             </Button>
-            <Button variant="outline" onClick={() => setWeekStart(WEEK_START)}>
+            <Button variant="outline" onClick={() => setWeekStart(mondayOf(today))}>
               Aujourd&apos;hui
             </Button>
             <span className="ml-2 font-bold">Semaine du {parseDay(weekStart).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>
@@ -89,10 +238,10 @@ export default function AgendaPage() {
 
           <WeekCalendar
             days={days}
-            today={TODAY}
+            today={today}
             appointments={appointments}
-            services={SERVICES}
-            team={TEAM}
+            services={services}
+            team={team}
             onSelect={(appointment) => setSelectedId(appointment.id)}
           />
         </TabsContent>
@@ -129,8 +278,9 @@ export default function AgendaPage() {
               </Table>
               <div className="flex items-center justify-end gap-3">
                 {saved && <span className="text-sm font-semibold text-success">Horaires enregistrés.</span>}
-                {/* API: POST / PATCH /shops/:shopId/availabilities */}
-                <Button onClick={() => setSaved(true)}>Enregistrer</Button>
+                <Button onClick={saveHours} disabled={saving || !availabilities}>
+                  Enregistrer
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -141,13 +291,13 @@ export default function AgendaPage() {
               <CardDescription>Congés, jours fériés… aucun créneau n&apos;est proposé.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              {closures.map((item) => (
+              {closures?.map((item) => (
                 <div key={item.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
                   <div>
-                    <p className="font-bold">{item.from === item.to ? item.from : `${item.from} → ${item.to}`}</p>
-                    <p className="text-muted-foreground">{item.reason}</p>
+                    <p className="font-bold">{item.fromDate === item.toDate ? item.fromDate : `${item.fromDate} → ${item.toDate}`}</p>
+                    <p className="text-muted-foreground">{item.reason ?? "Fermeture"}</p>
                   </div>
-                  <Button variant="ghost" size="icon" aria-label="Supprimer la fermeture" onClick={() => setClosures(closures.filter((c) => c.id !== item.id))}>
+                  <Button variant="ghost" size="icon" aria-label="Supprimer la fermeture" onClick={() => removeClosure(item.id)}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -168,19 +318,19 @@ export default function AgendaPage() {
       {/* ── Détail d'un rendez-vous ── */}
       <Sheet open={!!selected} onOpenChange={(open) => !open && setSelectedId(null)}>
         <SheetContent>
-          {selected && selectedService && (
+          {selected && selectedBooking && (
             <>
               <SheetHeader>
                 <SheetTitle>{selected.clientName}</SheetTitle>
                 <SheetDescription>
-                  {formatDay(selected.date, TODAY)} à {selected.start}
+                  {formatDay(selected.date, today)} à {selected.start}
                 </SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-2 px-4 text-sm">
                 <p>
-                  <strong>{selectedService.name}</strong> · {formatDuration(selectedService.durationMinutes)} · {formatEuro(selectedService.price)}
+                  <strong>{selectedBooking.service.name}</strong> · {formatDuration(selectedBooking.service.durationMinutes)} · {formatEuro(selectedBooking.priceAtBooking)}
                 </p>
-                <p>Avec {TEAM.find((member) => member.id === selected.memberId)?.name}</p>
+                <p>Avec {selectedBooking.staff?.name ?? NO_PREFERENCE.name}</p>
                 <Badge variant="secondary">{BOOKING_STATUS_LABELS[selected.status]}</Badge>
               </div>
               <SheetFooter>

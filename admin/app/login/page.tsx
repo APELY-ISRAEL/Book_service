@@ -17,7 +17,7 @@ export default function LoginPage() {
         </p>
       }
     >
-      <LoginForm redirectTo="/" forgotHref="/forgot-password" />
+      <LoginForm space="admin" redirectTo="/" forgotHref="/forgot-password" />
     </AuthLayout>
   );
 }

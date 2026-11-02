@@ -10,7 +10,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SHOPS } from "@/mocks/admin";
 import type { ShopStatus } from "@/types/admin";
 
-const STATUS_LABELS: Record<ShopStatus, string> = { active: "Actif", trial: "Essai", suspended: "Suspendu" };
+const STATUS_LABELS: Record<ShopStatus, string> = { pending: "En attente", active: "Actif", suspended: "Suspendu" };
+const STATUS_VARIANTS = { pending: "outline", active: "secondary", suspended: "destructive" } as const;
 
 export default function EtablissementsPage() {
   const [shops, setShops] = useState(SHOPS);
@@ -24,9 +25,11 @@ export default function EtablissementsPage() {
       `${shop.name} ${shop.ville} ${shop.ownerName}`.toLowerCase().includes(search.toLowerCase()),
   );
 
-  function toggleSuspended(id: string) {
-    // API: suspend / reactivate a shop.
-    setShops(shops.map((shop) => (shop.id === id ? { ...shop, status: shop.status === "suspended" ? "active" : "suspended" } : shop)));
+  const pendingCount = shops.filter((shop) => shop.status === "pending").length;
+
+  function setShopStatus(id: string, next: ShopStatus) {
+    // API: PATCH /admin/shops/:id/status { status }
+    setShops(shops.map((shop) => (shop.id === id ? { ...shop, status: next } : shop)));
   }
 
   return (
@@ -40,8 +43,8 @@ export default function EtablissementsPage() {
         <Tabs value={status} onValueChange={(value) => setStatus(value)}>
           <TabsList>
             <TabsTrigger value="all">Tous</TabsTrigger>
+            <TabsTrigger value="pending">En attente{pendingCount > 0 && ` (${pendingCount})`}</TabsTrigger>
             <TabsTrigger value="active">Actifs</TabsTrigger>
-            <TabsTrigger value="trial">Essai</TabsTrigger>
             <TabsTrigger value="suspended">Suspendus</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -72,13 +75,20 @@ export default function EtablissementsPage() {
                 <TableCell>{shop.category}</TableCell>
                 <TableCell>{shop.plan}</TableCell>
                 <TableCell>
-                  <Badge variant={shop.status === "suspended" ? "destructive" : "secondary"}>{STATUS_LABELS[shop.status]}</Badge>
+                  <Badge variant={STATUS_VARIANTS[shop.status]}>{STATUS_LABELS[shop.status]}</Badge>
                 </TableCell>
                 <TableCell className="text-right">{shop.bookingsLast30Days}</TableCell>
                 <TableCell className="text-right">
-                  <Button variant="outline" size="sm" onClick={() => toggleSuspended(shop.id)}>
-                    {shop.status === "suspended" ? "Réactiver" : "Suspendre"}
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    {shop.status === "pending" && (
+                      <Button size="sm" onClick={() => setShopStatus(shop.id, "active")}>
+                        Valider
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => setShopStatus(shop.id, shop.status === "suspended" ? "active" : "suspended")}>
+                      {shop.status === "suspended" ? "Réactiver" : "Suspendre"}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

@@ -27,6 +27,7 @@ export async function bookingController(app: FastifyInstance) {
     app.bookingRepo,
     app.staffMemberRepo,
     app.shopClosureRepo,
+    app.shopSettingsRepo,
   );
   const notifications = new NotificationService(app.notificationRepo, {
     users: app.userRepo,

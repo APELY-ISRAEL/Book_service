@@ -4,7 +4,7 @@
 
 ## 0. Préparation
 
-- [ ] `api/.env` enregistré (Ctrl+S) : `DATABASE_URL` (branche Neon **dev**), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `EMAIL_KEY`, `S3_*`, `SEED_ADMIN_*`, `DEV_OTP_CODE`
+- [ ] `api/.env` enregistré (Ctrl+S) : `DATABASE_URL` (branche Neon **dev**), `JWT_SECRET`, `ADMIN_JWT_SECRET`, `EMAIL_KEY`, `S3_*`, `SEED_ADMIN_*`
 - [ ] Le bucket S3 existe bien sous le nom écrit dans `S3_BUCKET`, dans la région `S3_REGION` (console S3 → Compartiments)
 - [ ] `cd ~/Book_service/api && npm run dev` → pas d'erreur au démarrage
 - [ ] `GET /health` → `{"status":"ok"}`
@@ -15,7 +15,7 @@
 - Routes protégées : bouton **Authorize** → coller le `accessToken`.
 - Garder 3 jetons dans un bloc-notes : **ADMIN**, **PROPRIO**, **CLIENT**.
 - Les e-mails n'arrivent que sur l'adresse du compte Resend → utiliser `ton-email+proprio@gmail.com`, `ton-email+client@gmail.com`.
-- Avec `DEV_OTP_CODE`, le code à 6 chiffres est toujours le même.
+- Le code à 6 chiffres est aléatoire : le récupérer dans l'e-mail reçu.
 - Après **toute** modification de `.env` : arrêter (Ctrl+C) et relancer `npm run dev`.
 
 **Lire les erreurs**
@@ -123,8 +123,10 @@
   { "categoryId": "<id Coiffure>", "name": "Salon Test", "address": "1 rue de Paris",
     "postalCode": "75001", "ville": "Paris", "phone": "+33140000000" }
   ```
-  → 201, **noter l'id du salon**
+  → 201, `status: "pending"`, **noter l'id du salon**
 - [ ] `GET /me/shops` → le salon apparaît
+- [ ] `GET /shops` (public) → le salon n'apparaît **pas** tant qu'il n'est pas validé
+- [ ] `PATCH /admin/shops/{id}/status` `{ "status": "active" }` avec le **jeton ADMIN** → 200
 - [ ] `GET /shops` (public) → le salon apparaît ; `GET /shops?categoryId=...` filtre bien
 - [ ] `PATCH /shops/{id}` (description) → modifiée
 - [ ] `GET /shops/{shopId}/settings` → valeurs par défaut (autoConfirm, préavis 2 h, délai d'annulation…)

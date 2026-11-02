@@ -3,6 +3,32 @@ import type { BookingStatus } from "./admin";
 /** Same values as `DayOfWeekSchema` on the API. */
 export type DayOfWeek = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
 
+/** `ShopResponse` on the API. */
+export interface Shop {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  address: string;
+  postalCode: string;
+  ville: string;
+  pays: string;
+  phone: string | null;
+  status: "pending" | "active" | "suspended";
+  isOnlineBookingEnabled: boolean;
+}
+
+/** `StaffMemberResponse` on the API. */
+export interface ApiStaffMember {
+  id: string;
+  name: string;
+  email: string | null;
+  role: "owner" | "manager" | "staff";
+  color: string;
+  isActive: boolean;
+  serviceIds?: string[];
+}
+
 export interface TeamMember {
   id: string;
   name: string;
