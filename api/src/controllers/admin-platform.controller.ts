@@ -1,10 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import {
+  AdminBookingListQuery,
   AdminUserResponse,
+  PaginatedAdminBookingsResponse,
   PaginatedUsersResponse,
   PaginationQuery,
   PlatformStatsResponse,
   UpdateUserStatusRequest,
+  type AdminBookingListQueryInput,
   type PaginationQueryInput,
   type UpdateUserStatusInput,
 } from '../contracts/v1/admin/index.js';
@@ -16,13 +19,23 @@ import { adminAuthGuard } from '../middleware/admin-auth.js';
 /** Platform supervision for admins: dashboard stats and user moderation. */
 export async function adminPlatformController(app: FastifyInstance) {
   const stats = new PlatformStatsService(app.userRepo, app.shopRepo, app.bookingRepo);
-  const users = new AdminUserService(app.userRepo, app.userRefreshSessionRepo);
+  const users = new AdminUserService(app.userRepo, app.userRefreshSessionRepo, app.auditLogRepo);
 
   app.get('/admin/stats', {
     onRequest: [adminAuthGuard],
     config: { zodSchema: { response: PlatformStatsResponse }, apiDocs: { errors: [401] } },
   }, async (_req, reply) => {
     return reply.send(await stats.getStats());
+  });
+
+  app.get('/admin/bookings', {
+    onRequest: [adminAuthGuard],
+    config: {
+      zodSchema: { querystring: AdminBookingListQuery, response: PaginatedAdminBookingsResponse },
+      apiDocs: { summary: 'Every booking of the platform (read only)', errors: [401] },
+    },
+  }, async (req, reply) => {
+    return reply.send(await app.bookingRepo.findAllForAdmin(req.query as AdminBookingListQueryInput));
   });
 
   app.get('/admin/users', {
@@ -48,7 +61,7 @@ export async function adminPlatformController(app: FastifyInstance) {
     },
   }, async (req, reply) => {
     const { id } = req.params as UserIdParamInput;
-    return reply.send(await users.setStatus(id, req.body as UpdateUserStatusInput));
+    return reply.send(await users.setStatus(req.adminId, id, req.body as UpdateUserStatusInput));
   });
 
   app.delete('/admin/users/:id', {
@@ -56,7 +69,7 @@ export async function adminPlatformController(app: FastifyInstance) {
     config: { zodSchema: { params: UserIdParam }, apiDocs: { successStatus: 204, errors: [401, 404, 409] } },
   }, async (req, reply) => {
     const { id } = req.params as UserIdParamInput;
-    await users.delete(id);
+    await users.delete(req.adminId, id);
     return reply.code(204).send();
   });
 }

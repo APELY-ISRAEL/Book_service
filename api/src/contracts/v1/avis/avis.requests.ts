@@ -28,6 +28,20 @@ export const ReportAvisRequest = z.object({
   reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(500),
 }).strict();
 
+// ── Reply To Avis Request ──
+// The shop owner's public answer: PUT adds or replaces it, DELETE removes it.
+
+export const ReplyAvisRequest = z.object({
+  reply: z.string().trim().min(2, 'Reply must be at least 2 characters').max(1000),
+}).strict();
+
+// ── Owner Avis List Query ──
+
+export const OwnerAvisListQuery = z.object({
+  ...paginationQueryShape,
+  minRating: z.coerce.number().int().min(1).max(5).optional(),
+});
+
 // ── Avis ID Param ──
 
 export const AvisIdParam = z.object({
@@ -48,5 +62,7 @@ export const AvisListQuery = z.object({
 export type CreateAvisInput = z.infer<typeof CreateAvisRequest>;
 export type UpdateAvisInput = z.infer<typeof UpdateAvisRequest>;
 export type ReportAvisInput = z.infer<typeof ReportAvisRequest>;
+export type ReplyAvisInput = z.infer<typeof ReplyAvisRequest>;
+export type OwnerAvisListQueryInput = z.infer<typeof OwnerAvisListQuery>;
 export type AvisIdParamInput = z.infer<typeof AvisIdParam>;
 export type AvisListQueryInput = z.infer<typeof AvisListQuery>;

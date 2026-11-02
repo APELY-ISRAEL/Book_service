@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LogOut, Menu, Plus, Settings } from "lucide-react";
-import { Notifications } from "@/components/notifications";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,18 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { api, clearSession, getSession } from "@/lib/api";
 import { initials } from "@/lib/format";
-import { NOTIFICATIONS } from "@/mocks/proprietaire";
-import { useOwner } from "./owner-context";
+import { logoutOwner, useOwner } from "./owner-context";
+import { OwnerNotifications } from "./owner-notifications";
 import { ShopSwitcher } from "./shop-switcher";
 import { OwnerNavLinks } from "./sidebar";
-
-function logout() {
-  const session = getSession();
-  if (session) api("/auth/logout", { method: "POST", body: { refreshToken: session.refreshToken } }).catch(() => {});
-  clearSession();
-}
 
 export function OwnerTopbar() {
   const { user } = useOwner();
@@ -55,11 +47,12 @@ export function OwnerTopbar() {
         <Plus />
         Nouveau rendez-vous
       </Button>
-      <Notifications initialItems={NOTIFICATIONS} />
+      <OwnerNotifications />
 
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" className="h-10 gap-2 px-2" aria-label="Menu du compte" />}>
           <Avatar size="sm">
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             <AvatarFallback>{initials(name)}</AvatarFallback>
           </Avatar>
           <span className="hidden text-sm font-bold sm:inline">{user.firstName}</span>
@@ -76,7 +69,7 @@ export function OwnerTopbar() {
             <Settings />
             Paramètres
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" render={<Link href="/connexion" />} onClick={logout}>
+          <DropdownMenuItem variant="destructive" onClick={logoutOwner}>
             <LogOut />
             Se déconnecter
           </DropdownMenuItem>

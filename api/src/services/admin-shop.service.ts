@@ -30,7 +30,7 @@ export class AdminShopService {
       action: STATUS_ACTIONS[input.status],
       targetType: 'shop',
       targetId: id,
-      details: { from: shop.status, to: input.status, ...(input.reason ? { reason: input.reason } : {}) },
+      details: { name: shop.name, from: shop.status, to: input.status, ...(input.reason ? { reason: input.reason } : {}) },
     });
     return this.get(id);
   }
@@ -44,6 +44,7 @@ export class AdminShopService {
       action: input.isVerified ? 'shop.verify' : 'shop.unverify',
       targetType: 'shop',
       targetId: id,
+      details: { name: shop.name },
     });
     return this.get(id);
   }

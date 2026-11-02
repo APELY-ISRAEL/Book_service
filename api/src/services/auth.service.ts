@@ -11,6 +11,9 @@ import { ForgotPasswordEmail } from '../functions/forgot-password-email.js';
 import { OtpFormEmail } from '../functions/otp-form-email.js';
 import { UserProfileMapper, type UserProfileView } from './user-profile.js';
 
+/** Told apart from an account never activated: an activation code must not bring it back. */
+const ACCOUNT_DEACTIVATED = 'Account deactivated';
+
 export class AuthError extends AppError {}
 
 const BCRYPT_ROUNDS = 10;
@@ -85,6 +88,7 @@ export class AuthService {
       phone: input.phone,
       passwordHash: await bcrypt.hash(input.password, BCRYPT_ROUNDS),
       isActive: false,
+      deactivatedAt: null,
       avatarKey: null,
       city: input.city ?? null,
       createdAt: now,
@@ -106,6 +110,7 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
       throw new AuthError('Invalid email or password', 401);
     }
+    if (user.deactivatedAt) throw new AuthError(ACCOUNT_DEACTIVATED, 403);
     if (!user.isActive) {
       throw new AuthError('Account not activated — check your email for the activation code', 403);
     }
@@ -153,7 +158,7 @@ export class AuthService {
 
   async resendOtp(email: string, purpose: OtpPurpose): Promise<{ message: string }> {
     const user = await this.userRepo.findByEmail(email);
-    if (user && !(purpose === 'register' && user.isActive)) {
+    if (user && !user.deactivatedAt && !(purpose === 'register' && user.isActive)) {
       await this.issueOtp(user, purpose);
     }
     return { message: GENERIC_OTP_MESSAGE };
@@ -162,6 +167,7 @@ export class AuthService {
   async verifyOtp(email: string, code: string): Promise<{ user: UserProfileView }> {
     const user = await this.userRepo.findByEmail(email);
     if (!user) throw new AuthError('Invalid or expired code', 400);
+    if (user.deactivatedAt) throw new AuthError(ACCOUNT_DEACTIVATED, 403);
     if (user.isActive) throw new AuthError('Account already activated', 409);
 
     await this.consumeOtp(user.id, 'register', code);
@@ -174,7 +180,7 @@ export class AuthService {
 
   async forgotPassword(email: string): Promise<{ message: string }> {
     const user = await this.userRepo.findByEmail(email);
-    if (user) await this.issueOtp(user, 'forgot_password');
+    if (user && !user.deactivatedAt) await this.issueOtp(user, 'forgot_password');
     return { message: GENERIC_OTP_MESSAGE };
   }
 

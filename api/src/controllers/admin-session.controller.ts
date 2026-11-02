@@ -3,14 +3,16 @@ import {
   AdminSessionIdParam,
   AdminSessionListResponse,
   RevokeAdminSessionsResponse,
+  TeamAdminSessionListResponse,
   type AdminSessionIdParamInput,
 } from '../contracts/v1/admin-session/index.js';
 import { AdminSessionService } from '../services/admin-session.service.js';
-import { adminAuthGuard } from '../middleware/admin-auth.js';
+import { adminAuthGuard, superAdminGuard } from '../middleware/admin-auth.js';
 
 /** « Sessions ouvertes » of the current admin, and logout (revokes the current session). */
 export async function adminSessionController(app: FastifyInstance) {
-  const service = new AdminSessionService(app.adminSessionRepo);
+  const service = new AdminSessionService(app.adminSessionRepo, app.auditLogRepo);
+  const superAdminOnly = [adminAuthGuard, superAdminGuard];
 
   app.get('/admin/me/sessions', {
     onRequest: [adminAuthGuard],
@@ -36,6 +38,28 @@ export async function adminSessionController(app: FastifyInstance) {
     },
   }, async (req, reply) => {
     return reply.send(await service.revokeOthers(req.adminId, req.adminSessionId));
+  });
+
+  app.get('/admin/sessions', {
+    onRequest: superAdminOnly,
+    config: {
+      zodSchema: { response: TeamAdminSessionListResponse },
+      apiDocs: { summary: 'Open sessions of every admin', errors: [401, 403] },
+    },
+  }, async (req, reply) => {
+    return reply.send(await service.listAll(req.adminSessionId));
+  });
+
+  app.delete('/admin/sessions/:id', {
+    onRequest: superAdminOnly,
+    config: {
+      zodSchema: { params: AdminSessionIdParam },
+      apiDocs: { summary: "Close another admin's session", successStatus: 204, errors: [401, 403, 404] },
+    },
+  }, async (req, reply) => {
+    const { id } = req.params as AdminSessionIdParamInput;
+    await service.revokeAny(req.adminId, id);
+    return reply.code(204).send();
   });
 
   app.post('/admin/auth/logout', {

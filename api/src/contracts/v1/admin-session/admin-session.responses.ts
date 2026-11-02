@@ -20,6 +20,14 @@ export const AdminSessionResponse = z.object({
 
 export const AdminSessionListResponse = z.array(AdminSessionResponse);
 
+// ── Team Sessions Response ──
+// GET /admin/sessions (super admin): the open sessions of every admin.
+
+export const TeamAdminSessionListResponse = z.array(AdminSessionResponse.extend({
+  adminName: z.string(),
+  adminEmail: z.string().email(),
+}));
+
 // ── Revoke Sessions Response ──
 
 export const RevokeAdminSessionsResponse = z.object({

@@ -1,35 +1,52 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SHOPS } from "@/mocks/admin";
-import type { ShopStatus } from "@/types/admin";
+import { adminApi, errorMessage } from "@/lib/api";
+import { useApi, useDebounced } from "@/lib/use-api";
+import type { Paginated, PlatformShop, ShopStatus } from "@/types/admin";
 
 const STATUS_LABELS: Record<ShopStatus, string> = { pending: "En attente", active: "Actif", suspended: "Suspendu" };
 const STATUS_VARIANTS = { pending: "outline", active: "secondary", suspended: "destructive" } as const;
 
+const PENDING_COUNT = { status: "pending", limit: "1" };
+
 export default function EtablissementsPage() {
-  const [shops, setShops] = useState(SHOPS);
   const [status, setStatus] = useState<"all" | ShopStatus>("all");
   const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim());
+  const query = useMemo(() => ({ limit: "100", ...(status === "all" ? {} : { status }), ...(term ? { search: term } : {}) }), [status, term]);
+  const { data, error: loadError, reload } = useApi<Paginated<PlatformShop>>("/admin/shops", query, adminApi);
+  const { data: pending, reload: reloadPending } = useApi<Paginated<unknown>>("/admin/shops", PENDING_COUNT, adminApi);
+  const [actionError, setActionError] = useState("");
+  const visible = data?.data;
+  const pendingCount = pending?.total ?? 0;
 
-  // API: GET /shops?search= (filters done server side).
-  const visible = shops.filter(
-    (shop) =>
-      (status === "all" || shop.status === status) &&
-      `${shop.name} ${shop.ville} ${shop.ownerName}`.toLowerCase().includes(search.toLowerCase()),
-  );
+  async function setShopStatus(id: string, next: ShopStatus) {
+    setActionError("");
+    try {
+      await adminApi(`/admin/shops/${id}/status`, { method: "PATCH", body: { status: next } });
+      reload();
+      reloadPending();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  }
 
-  const pendingCount = shops.filter((shop) => shop.status === "pending").length;
-
-  function setShopStatus(id: string, next: ShopStatus) {
-    // API: PATCH /admin/shops/:id/status { status }
-    setShops(shops.map((shop) => (shop.id === id ? { ...shop, status: next } : shop)));
+  async function setVerified(id: string, isVerified: boolean) {
+    setActionError("");
+    try {
+      await adminApi(`/admin/shops/${id}/verification`, { method: "PATCH", body: { isVerified } });
+      reload();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
   }
 
   return (
@@ -51,35 +68,42 @@ export default function EtablissementsPage() {
         <Input placeholder="Rechercher…" aria-label="Rechercher un établissement" value={search} onChange={(e) => setSearch(e.target.value)} className="sm:max-w-xs" />
       </div>
 
+      {(loadError || actionError) && <FieldError>{loadError || actionError}</FieldError>}
+
       <Card className="py-0">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Établissement</TableHead>
               <TableHead>Secteur</TableHead>
-              <TableHead>Plan</TableHead>
               <TableHead>Statut</TableHead>
-              <TableHead className="text-right">Réservations · 30 j</TableHead>
+              <TableHead className="text-right">Réservations</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((shop) => (
+            {visible?.map((shop) => (
               <TableRow key={shop.id}>
                 <TableCell>
-                  <p className="font-bold">{shop.name}</p>
+                  <p className="font-bold">
+                    {shop.name} {shop.isVerified && <Badge variant="secondary">Vérifié</Badge>}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {shop.ville} · {shop.ownerName}
                   </p>
                 </TableCell>
-                <TableCell>{shop.category}</TableCell>
-                <TableCell>{shop.plan}</TableCell>
+                <TableCell>{shop.categoryName}</TableCell>
                 <TableCell>
                   <Badge variant={STATUS_VARIANTS[shop.status]}>{STATUS_LABELS[shop.status]}</Badge>
                 </TableCell>
-                <TableCell className="text-right">{shop.bookingsLast30Days}</TableCell>
+                <TableCell className="text-right">{shop.bookingsCount}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
+                    {shop.status === "active" && (
+                      <Button variant="ghost" size="sm" onClick={() => setVerified(shop.id, !shop.isVerified)}>
+                        {shop.isVerified ? "Retirer le badge" : "Vérifier"}
+                      </Button>
+                    )}
                     {shop.status === "pending" && (
                       <Button size="sm" onClick={() => setShopStatus(shop.id, "active")}>
                         Valider
@@ -92,9 +116,9 @@ export default function EtablissementsPage() {
                 </TableCell>
               </TableRow>
             ))}
-            {visible.length === 0 && (
+            {visible?.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                   Aucun établissement trouvé.
                 </TableCell>
               </TableRow>

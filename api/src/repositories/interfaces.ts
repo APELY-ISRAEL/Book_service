@@ -1,3 +1,5 @@
+import type { OwnerAvisListQueryInput } from '../contracts/v1/avis/avis.requests.js';
+import type { AdminBookingListQueryInput } from '../contracts/v1/admin/admin.management.js';
 import type { InferInsertModel } from 'drizzle-orm';
 import type { UserEntity, UserRefreshSessionEntity, OtpCodeEntity, AdminEntity, AdminTokenEntity, AdminTokenPurpose, RoleEntity, RoleName, CategorieEntity, ShopEntity, ShopPhotoEntity, ServiceEntity, ServicePhotoEntity, AvailabilityEntity, DayOfWeek, BookingEntity, BookingStatus, AvisEntity, FavorisEntity, NotificationEntity } from '../entities/index.js';
 import type { OwnerProfileEntity, SubscriptionEntity, SubscriptionStatus, ShopSettingsEntity, ShopClosureEntity, StaffMemberEntity, StaffInvitationEntity, ShopClientNoteEntity, PaymentEntity, PaymentMethod, SlotAlertEntity, PushTokenEntity, DevicePlatform, NotificationPreferenceEntity, NotificationChannel, AdminSessionEntity, AuditLogEntity, PlatformSettingsEntity } from '../entities/index.js';
@@ -264,6 +266,8 @@ export interface IBookingRepo {
   statsForShops(shopIds: string[], from: Date, to: Date): Promise<BookingStats>;
   /** Clients whose first booking in these shops starts in [from, to[. */
   countNewClients(shopIds: string[], from: Date, to: Date): Promise<number>;
+  /** Every booking of the platform (admin console), latest first. */
+  findAllForAdmin(query: AdminBookingListQueryInput): Promise<PaginatedResult<AdminBookingRow>>;
 }
 
 export interface AgendaFilter {
@@ -273,6 +277,15 @@ export interface AgendaFilter {
 }
 
 /** Booking joined for the agenda; `customer.avatarKey` is turned into a URL by the service. */
+export interface AdminBookingRow {
+  id: string;
+  clientName: string;
+  shopName: string;
+  serviceName: string;
+  startAt: Date;
+  status: BookingStatus;
+}
+
 export type AgendaBookingRow = BookingEntity & {
   customer: { id: string; firstName: string; lastName: string; phone: string | null; avatarKey: string | null };
   service: { id: string; name: string; durationMinutes: number };
@@ -321,12 +334,15 @@ export interface IAvisRepo {
   /** Admin moderation queue, with shop and customer names. */
   findForModeration(query: AdminAvisListQueryInput): Promise<PaginatedResult<AvisWithContext>>;
   findWithContext(id: string): Promise<AvisWithContext | null>;
+  /** Every review of a shop for its owner, removed ones included. */
+  findForShop(shopId: string, query: OwnerAvisListQueryInput): Promise<PaginatedResult<AvisWithContext>>;
 }
 
 /** Review + where it was left and by whom (AdminAvisResponse). */
 export type AvisWithContext = AvisEntity & {
   shopId: string;
   shopName: string;
+  serviceName: string;
   customerName: string;
 };
 
@@ -518,12 +534,18 @@ export interface INotificationPreferenceRepo {
 
 // ── Admin Session Repository ──
 
+export type AdminSessionWithAdmin = AdminSessionEntity & { adminName: string; adminEmail: string };
+
 export interface IAdminSessionRepo {
   create(session: NewAdminSession): Promise<AdminSessionEntity>;
   findById(id: string): Promise<AdminSessionEntity | null>;
   /** Not revoked and not expired. */
   findValidByHash(tokenHash: string): Promise<AdminSessionEntity | null>;
   findActiveByAdminId(adminId: string): Promise<AdminSessionEntity[]>;
+  /** Open sessions of every admin, with who they belong to (super admin). */
+  findAllActive(): Promise<AdminSessionWithAdmin[]>;
+  /** Close a session, whoever it belongs to (super admin). Its owner, or null if there was none. */
+  revokeAny(id: string): Promise<string | null>;
   touch(id: string): Promise<void>;
   revoke(adminId: string, id: string): Promise<boolean>;
   /** Revoke every active session of the admin except `keepId`. Returns how many. */

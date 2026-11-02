@@ -1,7 +1,7 @@
 import { and, avg, count, desc, eq, getTableColumns, gte, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AvisEntity, AvisWithContext, IAvisRepo, NewAvis, PaginatedResult, RatingSummary, UpdateOf } from '../interfaces.js';
 import type { AdminAvisListQueryInput } from '../../contracts/v1/admin/admin.management.js';
-import type { AvisListQueryInput } from '../../contracts/v1/avis/avis.requests.js';
+import type { AvisListQueryInput, OwnerAvisListQueryInput } from '../../contracts/v1/avis/avis.requests.js';
 import type { Database } from '../../db/index.js';
 import { avis, bookings, services, shops, users } from '../../db/schema.js';
 import { countOf, firstOrNull, firstOrThrow, offsetOf } from './utils.js';
@@ -14,6 +14,7 @@ const contextColumns = {
   ...getTableColumns(avis),
   shopId: shops.id,
   shopName: shops.name,
+  serviceName: services.name,
   customerName: sql<string>`${users.firstName} || ' ' || ${users.lastName}`,
 };
 
@@ -102,6 +103,35 @@ export class PgAvisRepo implements IAvisRepo {
   async delete(id: string): Promise<boolean> {
     const result = await this.db.delete(avis).where(eq(avis.id, id)).returning({ id: avis.id });
     return result.length > 0;
+  }
+
+  async findForShop(shopId: string, query: OwnerAvisListQueryInput): Promise<PaginatedResult<AvisWithContext>> {
+    const whereClause = and(
+      eq(shops.id, shopId),
+      query.minRating !== undefined ? gte(avis.rating, query.minRating) : undefined,
+    );
+
+    const countResult = await this.db
+      .select({ value: count() })
+      .from(avis)
+      .innerJoin(bookings, eq(avis.bookingId, bookings.id))
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(shops, eq(services.shopId, shops.id))
+      .where(whereClause);
+
+    const rows = await this.db
+      .select(contextColumns)
+      .from(avis)
+      .innerJoin(bookings, eq(avis.bookingId, bookings.id))
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(shops, eq(services.shopId, shops.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(whereClause)
+      .orderBy(desc(avis.createdAt))
+      .limit(query.limit)
+      .offset(offsetOf(query.page, query.limit));
+
+    return { data: rows, total: countOf(countResult), page: query.page, limit: query.limit };
   }
 
   async findForModeration(query: AdminAvisListQueryInput): Promise<PaginatedResult<AvisWithContext>> {

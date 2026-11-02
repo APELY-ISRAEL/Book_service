@@ -1,10 +1,24 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { isValidPhone, PhoneInput } from "@/components/phone-input";
 import { useOwner } from "@/components/proprietaire/owner-context";
+import { PhotoManager } from "@/components/proprietaire/photo-manager";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,21 +65,23 @@ interface Category {
   name: string;
 }
 
-/** Create a shop (`shop` null) or edit the selected one. */
-function ShopForm({ shop, categories, onCancel, onCreated }: { shop: Shop | null; categories: Category[]; onCancel?: () => void; onCreated?: () => void }) {
+/** Create a shop (`shop` null, in a dialog) or edit the selected one. */
+function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categories: Category[]; onCreated?: () => void }) {
   const { reloadShops } = useOwner();
   const [form, setForm] = useState(shop ? formOf(shop) : EMPTY_FORM);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const items = categories.map((category) => ({ value: category.id, label: category.name }));
+  // The creation dialog opens above the edit form: each field keeps its own id.
+  const idOf = (key: string) => (shop ? key : `new-${key}`);
 
-  function field(key: "name" | "address" | "postalCode" | "ville" | "pays" | "phone", label: string) {
+  function field(key: "name" | "address" | "postalCode" | "ville" | "pays", label: string) {
     return (
       <Field>
-        <FieldLabel htmlFor={key}>{label}</FieldLabel>
+        <FieldLabel htmlFor={idOf(key)}>{label}</FieldLabel>
         <Input
-          id={key}
+          id={idOf(key)}
           value={form[key]}
           onChange={(e) => {
             setForm({ ...form, [key]: e.target.value });
@@ -78,12 +94,14 @@ function ShopForm({ shop, categories, onCancel, onCreated }: { shop: Shop | null
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (form.name.trim().length < 2) return setError("Donnez un nom à l'établissement.");
     if (!form.categoryId) return setError("Choisissez une catégorie.");
+    if (!form.address.trim() || !form.postalCode.trim() || !form.ville.trim() || !form.pays.trim()) return setError("Renseignez l'adresse, le code postal, la ville et le pays.");
+    if (form.phone && !isValidPhone(form.phone)) return setError("Ce numéro de téléphone n'est pas valide pour le pays choisi.");
     setError("");
     setSaving(true);
     const description = form.description.trim();
-    const phone = form.phone.trim();
-    const { isOnlineBookingEnabled, ...fields } = form;
+    const { isOnlineBookingEnabled, phone, ...fields } = form;
     try {
       if (shop) {
         await api(`/shops/${shop.id}`, {
@@ -109,34 +127,46 @@ function ShopForm({ shop, categories, onCancel, onCreated }: { shop: Shop | null
   return (
     <form onSubmit={save} noValidate>
       <FieldGroup>
-        {field("name", "Nom de l'établissement")}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("name", "Nom de l'établissement")}
+          <Field>
+            <FieldLabel htmlFor={idOf("category")}>Catégorie</FieldLabel>
+            <Select items={items} value={form.categoryId || null} onValueChange={(categoryId) => setForm({ ...form, categoryId: categoryId ?? "" })}>
+              <SelectTrigger id={idOf("category")} className="w-full">
+                <SelectValue placeholder="Choisir une catégorie" />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {categories.length === 0 && <FieldDescription>Aucune catégorie disponible pour le moment : l&apos;équipe Sérénité RDV doit d&apos;abord en créer.</FieldDescription>}
+          </Field>
+        </div>
         <Field>
-          <FieldLabel htmlFor="category">Catégorie</FieldLabel>
-          <Select items={items} value={form.categoryId || null} onValueChange={(categoryId) => setForm({ ...form, categoryId: categoryId ?? "" })}>
-            <SelectTrigger id="category" className="w-full">
-              <SelectValue placeholder="Choisir une catégorie" />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {categories.length === 0 && <FieldDescription>Aucune catégorie disponible pour le moment : l&apos;équipe Sérénité RDV doit d&apos;abord en créer.</FieldDescription>}
+          <FieldLabel htmlFor={idOf("description")}>Présentation</FieldLabel>
+          <Textarea id={idOf("description")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        <Field>
-          <FieldLabel htmlFor="description">Présentation</FieldLabel>
-          <Textarea id="description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </Field>
-        {field("address", "Adresse")}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("address", "Adresse")}
           {field("postalCode", "Code postal")}
           {field("ville", "Ville")}
           {field("pays", "Pays")}
+          <Field>
+            <FieldLabel htmlFor={idOf("phone")}>Téléphone</FieldLabel>
+            <PhoneInput
+              id={idOf("phone")}
+              value={form.phone}
+              onChange={(phone) => {
+                setForm({ ...form, phone });
+                setSaved(false);
+              }}
+            />
+          </Field>
         </div>
-        {field("phone", "Téléphone")}
         {shop && (
           <Field orientation="horizontal">
             <FieldContent>
@@ -149,11 +179,6 @@ function ShopForm({ shop, categories, onCancel, onCreated }: { shop: Shop | null
         {error && <FieldError>{error}</FieldError>}
         <div className="flex items-center justify-end gap-3">
           {saved && <span className="text-sm font-semibold text-success">Modifications enregistrées.</span>}
-          {onCancel && (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Annuler
-            </Button>
-          )}
           <Button type="submit" disabled={saving}>
             {shop ? "Enregistrer" : "Créer l'établissement"}
           </Button>
@@ -164,11 +189,21 @@ function ShopForm({ shop, categories, onCancel, onCreated }: { shop: Shop | null
 }
 
 export default function EtablissementPage() {
-  const { shop } = useOwner();
+  const { shop, reloadShops } = useOwner();
   const { data: categories, error } = useApi<Category[]>("/categories");
   const [adding, setAdding] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
-  const creating = adding || !shop;
+  async function removeShop() {
+    if (!shop) return;
+    setDeleteError("");
+    try {
+      await api(`/shops/${shop.id}`, { method: "DELETE" });
+      await reloadShops();
+    } catch (err) {
+      setDeleteError(errorMessage(err, { 409: "Cet établissement a déjà des réservations : il ne peut pas être supprimé, pour garder le suivi." }));
+    }
+  }
 
   return (
     <>
@@ -177,33 +212,72 @@ export default function EtablissementPage() {
           <h1 className="text-2xl font-extrabold">Établissement</h1>
           <p className="text-muted-foreground">Les informations affichées à vos clients dans l&apos;application.</p>
         </div>
-        {!creating && <Button onClick={() => setAdding(true)}>Ajouter un établissement</Button>}
+        <Button disabled={!categories} onClick={() => setAdding(true)}>
+          Ajouter un établissement
+        </Button>
       </div>
 
       {error && <p role="alert">{error}</p>}
       {!categories && !error && <p className="text-muted-foreground">Chargement…</p>}
 
-      {categories && (
+      {categories && !shop && <p className="rounded-xl border bg-card p-6 text-muted-foreground">Vous n&apos;avez pas encore d&apos;établissement. Ajoutez-en un pour commencer.</p>}
+
+      {categories && shop && (
         <Card className="max-w-3xl">
           <CardHeader>
-            <CardTitle>{creating ? "Nouvel établissement" : shop.name}</CardTitle>
-            {creating ? (
-              <CardDescription>Il sera visible par vos clients une fois validé par l&apos;équipe Sérénité RDV.</CardDescription>
-            ) : (
-              <CardDescription>
-                <Badge variant={shop.status === "active" ? "secondary" : "outline"}>{STATUS_LABELS[shop.status]}</Badge>
-              </CardDescription>
-            )}
+            <CardTitle>{shop.name}</CardTitle>
+            <CardDescription>
+              <Badge variant={shop.status === "active" ? "secondary" : "outline"}>{STATUS_LABELS[shop.status]}</Badge>
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            {creating ? (
-              <ShopForm shop={null} categories={categories} onCancel={shop ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
-            ) : (
-              <ShopForm key={shop.id} shop={shop} categories={categories} />
-            )}
+            <ShopForm key={shop.id} shop={shop} categories={categories} />
           </CardContent>
         </Card>
       )}
+
+      {categories && shop && (
+        <Card className="max-w-3xl">
+          <CardHeader>
+            <CardTitle>Photos</CardTitle>
+            <CardDescription>L&apos;étoile désigne la photo principale, montrée en premier à vos clients.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PhotoManager key={shop.id} base={`/shops/${shop.id}/photos`} hasPrimary />
+          </CardContent>
+        </Card>
+      )}
+
+      {categories && shop && (
+        <div className="flex max-w-3xl flex-col items-start gap-2">
+          <AlertDialog>
+            <AlertDialogTrigger render={<Button variant="ghost" size="sm" className="text-destructive" />}>Supprimer cet établissement</AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Supprimer {shop.name} ?</AlertDialogTitle>
+                <AlertDialogDescription>Possible seulement s&apos;il n&apos;a encore aucune réservation. Cette action est définitive.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={removeShop}>
+                  Supprimer
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          {deleteError && <FieldError>{deleteError}</FieldError>}
+        </div>
+      )}
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Ajouter un établissement</DialogTitle>
+            <DialogDescription>Il sera visible par vos clients une fois validé par l&apos;équipe Sérénité RDV.</DialogDescription>
+          </DialogHeader>
+          {categories && <ShopForm shop={null} categories={categories} onCreated={() => setAdding(false)} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

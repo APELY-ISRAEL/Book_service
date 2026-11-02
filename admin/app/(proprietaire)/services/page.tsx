@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { NoShop, useOwner } from "@/components/proprietaire/owner-context";
+import { NoShop, useCurrency, useOwner } from "@/components/proprietaire/owner-context";
+import { PhotoManager } from "@/components/proprietaire/photo-manager";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,9 +11,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api";
-import { formatDuration, formatEuro } from "@/lib/format";
+import { formatDuration, formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { ApiStaffMember, Service } from "@/types/proprietaire";
 
@@ -27,6 +27,7 @@ export default function ServicesPage() {
 }
 
 function ShopServices({ shopId }: { shopId: string }) {
+  const currency = useCurrency(shopId);
   const { data: apiServices, error: loadError, reload } = useApi<ApiService[]>(`/me/shops/${shopId}/services`);
   const { data: staff, reload: reloadStaff } = useApi<ApiStaffMember[]>(`/shops/${shopId}/staff`);
   const [editing, setEditing] = useState<Service | null>(null);
@@ -69,6 +70,16 @@ function ShopServices({ shopId }: { shopId: string }) {
       reload();
     } catch (err) {
       setError(errorMessage(err));
+    }
+  }
+
+  async function remove(id: string) {
+    setError("");
+    try {
+      await api(`/services/${id}`, { method: "DELETE" });
+      reload();
+    } catch (err) {
+      setError(errorMessage(err, { 409: "Ce service a déjà des réservations : retirez-le plutôt de la vente en ligne." }));
     }
   }
 
@@ -126,7 +137,7 @@ function ShopServices({ shopId }: { shopId: string }) {
                     <p className="text-xs text-muted-foreground">{service.description}</p>
                   </TableCell>
                   <TableCell>{formatDuration(service.durationMinutes)}</TableCell>
-                  <TableCell>{formatEuro(service.price)}</TableCell>
+                  <TableCell>{formatMoney(service.price, currency)}</TableCell>
                   <TableCell>{(staff ?? []).filter((member) => service.memberIds.includes(member.id)).map((member) => member.name).join(", ")}</TableCell>
                   <TableCell>
                     <Switch checked={service.isActive} onCheckedChange={(isActive) => setOnline(service, isActive)} aria-label={`${service.name} en ligne`} />
@@ -142,6 +153,9 @@ function ShopServices({ shopId }: { shopId: string }) {
                     >
                       Modifier
                     </Button>
+                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => remove(service.id)}>
+                      Supprimer
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -151,46 +165,56 @@ function ShopServices({ shopId }: { shopId: string }) {
       )}
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing?.id ? "Modifier le service" : "Ajouter un service"}</DialogTitle>
           </DialogHeader>
           {editing && (
             <form id="service-form" onSubmit={save} noValidate>
               <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="name">Nom</FieldLabel>
-                  <Input id="name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="description">Description</FieldLabel>
-                  <Textarea id="description" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
-                </Field>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="name">Nom</FieldLabel>
+                    <Input id="name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="description">Description</FieldLabel>
+                    <Input id="description" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+                  </Field>
                   <Field>
                     <FieldLabel htmlFor="duration">Durée (min)</FieldLabel>
                     <Input id="duration" type="number" min={5} step={5} value={editing.durationMinutes} onChange={(e) => setEditing({ ...editing, durationMinutes: Number(e.target.value) })} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="price">Prix (€)</FieldLabel>
+                    <FieldLabel htmlFor="price">Prix ({currency})</FieldLabel>
                     <Input id="price" type="number" min={0} value={editing.price} onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })} />
                   </Field>
                 </div>
                 <Field>
                   <FieldLabel>Professionnels</FieldLabel>
                   {(staff ?? []).length === 0 && <FieldDescription>Ajoutez d&apos;abord vos professionnels depuis la page Équipe.</FieldDescription>}
-                  {(staff ?? []).map((member) => (
-                    <Field key={member.id} orientation="horizontal">
-                      <Checkbox id={`member-${member.id}`} checked={editing.memberIds.includes(member.id)} onCheckedChange={(checked) => toggleMember(member.id, checked)} />
-                      <FieldLabel htmlFor={`member-${member.id}`} className="font-normal">
-                        {member.name}
-                      </FieldLabel>
-                    </Field>
-                  ))}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(staff ?? []).map((member) => (
+                      <Field key={member.id} orientation="horizontal">
+                        <Checkbox id={`member-${member.id}`} checked={editing.memberIds.includes(member.id)} onCheckedChange={(checked) => toggleMember(member.id, checked)} />
+                        <FieldLabel htmlFor={`member-${member.id}`} className="font-normal">
+                          {member.name}
+                        </FieldLabel>
+                      </Field>
+                    ))}
+                  </div>
                 </Field>
                 {error && <FieldError>{error}</FieldError>}
               </FieldGroup>
             </form>
+          )}
+          {editing?.id ? (
+            <Field>
+              <FieldLabel>Photos</FieldLabel>
+              <PhotoManager base={`/services/${editing.id}/photos`} />
+            </Field>
+          ) : (
+            <p className="text-sm text-muted-foreground">Vous pourrez ajouter des photos une fois le service créé.</p>
           )}
           <DialogFooter>
             <Button type="submit" form="service-form" disabled={saving}>

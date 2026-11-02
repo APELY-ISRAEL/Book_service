@@ -2,11 +2,13 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
-import { NoShop, useOwner } from "@/components/proprietaire/owner-context";
+import { NoShop, useCurrency, useOwner } from "@/components/proprietaire/owner-context";
 import { WeekCalendar } from "@/components/proprietaire/week-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -14,10 +16,10 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorMessage } from "@/lib/api";
 import { addDays, formatDay, mondayOf, parseDay, toDay } from "@/lib/dates";
-import { BOOKING_STATUS_LABELS, formatDuration, formatEuro } from "@/lib/format";
+import { BOOKING_STATUS_LABELS, formatDuration, formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { BookingStatus } from "@/types/admin";
-import type { ApiStaffMember, Appointment, DayHours, DayOfWeek } from "@/types/proprietaire";
+import type { AgendaBooking, ApiStaffMember, Appointment, DayHours, DayOfWeek } from "@/types/proprietaire";
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   MONDAY: "Lundi",
@@ -32,18 +34,6 @@ const WEEK = Object.keys(DAY_LABELS) as DayOfWeek[];
 
 /** Lane of the bookings with no professional chosen. */
 const NO_PREFERENCE = { id: "no-preference", name: "Sans préférence", color: "#64748B" };
-
-interface AgendaBooking {
-  id: string;
-  serviceId: string;
-  staffId: string | null;
-  startAt: string;
-  priceAtBooking: number;
-  status: BookingStatus;
-  customer: { firstName: string; lastName: string };
-  service: { id: string; name: string; durationMinutes: number };
-  staff: { id: string; name: string; color: string } | null;
-}
 
 interface Availability {
   id: string;
@@ -98,7 +88,10 @@ export default function AgendaPage() {
   return <ShopAgenda key={shop.id} shopId={shop.id} />;
 }
 
+const EMPTY_CLOSURE = { from: "", to: "", reason: "" };
+
 function ShopAgenda({ shopId }: { shopId: string }) {
+  const currency = useCurrency(shopId);
   const today = useMemo(() => toDay(new Date()), []);
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const range = useMemo(
@@ -112,7 +105,8 @@ function ShopAgenda({ shopId }: { shopId: string }) {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editedHours, setEditedHours] = useState<DayHours[] | null>(null);
-  const [closure, setClosure] = useState({ from: "", to: "", reason: "" });
+  const [closure, setClosure] = useState<typeof EMPTY_CLOSURE | null>(null);
+  const [closureError, setClosureError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -182,17 +176,18 @@ function ShopAgenda({ shopId }: { shopId: string }) {
 
   async function addClosure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!closure.from) return;
-    setError("");
+    if (!closure) return;
+    if (!closure.from) return setClosureError("Choisissez la date de début.");
+    setClosureError("");
     try {
       await api(`/shops/${shopId}/closures`, {
         method: "POST",
         body: { fromDate: closure.from, toDate: closure.to || closure.from, reason: closure.reason.trim() || undefined },
       });
-      setClosure({ from: "", to: "", reason: "" });
+      setClosure(null);
       reloadClosures();
     } catch (err) {
-      setError(errorMessage(err, { 400: "Vérifiez les dates : la fin ne peut pas être avant le début." }));
+      setClosureError(errorMessage(err, { 400: "Vérifiez les dates : la fin ne peut pas être avant le début." }));
     }
   }
 
@@ -302,20 +297,56 @@ function ShopAgenda({ shopId }: { shopId: string }) {
                   </Button>
                 </div>
               ))}
-              <form onSubmit={addClosure} className="grid gap-2 sm:grid-cols-2">
-                <Input type="date" aria-label="Du" value={closure.from} onChange={(e) => setClosure({ ...closure, from: e.target.value })} />
-                <Input type="date" aria-label="Au" value={closure.to} onChange={(e) => setClosure({ ...closure, to: e.target.value })} />
-                <Input placeholder="Motif" aria-label="Motif" className="sm:col-span-2" value={closure.reason} onChange={(e) => setClosure({ ...closure, reason: e.target.value })} />
-                <Button type="submit" variant="outline" className="sm:col-span-2">
-                  Ajouter une fermeture
-                </Button>
-              </form>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setClosureError("");
+                  setClosure(EMPTY_CLOSURE);
+                }}
+              >
+                Ajouter une fermeture
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
       {/* ── Détail d'un rendez-vous ── */}
+      <Dialog open={closure !== null} onOpenChange={(open) => !open && setClosure(null)}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Ajouter une fermeture</DialogTitle>
+            <DialogDescription>Aucun créneau n&apos;est proposé pendant cette période.</DialogDescription>
+          </DialogHeader>
+          {closure && (
+            <form id="add-closure" onSubmit={addClosure} noValidate>
+              <FieldGroup>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="closure-from">Du</FieldLabel>
+                    <Input id="closure-from" type="date" value={closure.from} onChange={(e) => setClosure({ ...closure, from: e.target.value })} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="closure-to">Au (facultatif)</FieldLabel>
+                    <Input id="closure-to" type="date" value={closure.to} onChange={(e) => setClosure({ ...closure, to: e.target.value })} />
+                  </Field>
+                </div>
+                <Field>
+                  <FieldLabel htmlFor="closure-reason">Motif (facultatif)</FieldLabel>
+                  <Input id="closure-reason" value={closure.reason} onChange={(e) => setClosure({ ...closure, reason: e.target.value })} />
+                </Field>
+                {closureError && <FieldError>{closureError}</FieldError>}
+              </FieldGroup>
+            </form>
+          )}
+          <DialogFooter>
+            <Button type="submit" form="add-closure">
+              Ajouter
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Sheet open={!!selected} onOpenChange={(open) => !open && setSelectedId(null)}>
         <SheetContent>
           {selected && selectedBooking && (
@@ -328,7 +359,7 @@ function ShopAgenda({ shopId }: { shopId: string }) {
               </SheetHeader>
               <div className="flex flex-col gap-2 px-4 text-sm">
                 <p>
-                  <strong>{selectedBooking.service.name}</strong> · {formatDuration(selectedBooking.service.durationMinutes)} · {formatEuro(selectedBooking.priceAtBooking)}
+                  <strong>{selectedBooking.service.name}</strong> · {formatDuration(selectedBooking.service.durationMinutes)} · {formatMoney(selectedBooking.priceAtBooking, currency)}
                 </p>
                 <p>Avec {selectedBooking.staff?.name ?? NO_PREFERENCE.name}</p>
                 <Badge variant="secondary">{BOOKING_STATUS_LABELS[selected.status]}</Badge>

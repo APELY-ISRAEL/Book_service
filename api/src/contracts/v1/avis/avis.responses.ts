@@ -17,6 +17,8 @@ export const AvisResponse = z.object({
   moderationStatus: ModerationStatusSchema.nullable(),
   reportedAt: z.string().datetime().nullable(),
   reportReason: z.string().nullable(),
+  ownerReply: z.string().nullable(),
+  ownerRepliedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -24,6 +26,16 @@ export const AvisResponse = z.object({
 // ── Paginated Avis Response ──
 
 export const PaginatedAvisResponse = paginated(AvisResponse);
+
+// ── Owner Avis Response ──
+// Reviews of a shop as seen by its owner, with who wrote them and about what.
+
+export const OwnerAvisResponse = AvisResponse.extend({
+  customerName: z.string(),
+  serviceName: z.string(),
+});
+
+export const PaginatedOwnerAvisResponse = paginated(OwnerAvisResponse);
 
 // ── Rating Summary Response ──
 // Aggregate for a shop or a service. `averageRating` is null when there are no reviews.

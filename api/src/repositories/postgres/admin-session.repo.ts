@@ -1,7 +1,7 @@
-import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm';
-import type { AdminSessionEntity, IAdminSessionRepo, NewAdminSession } from '../interfaces.js';
+import { and, desc, eq, getTableColumns, gt, isNull, ne, sql } from 'drizzle-orm';
+import type { AdminSessionEntity, AdminSessionWithAdmin, IAdminSessionRepo, NewAdminSession } from '../interfaces.js';
 import type { Database } from '../../db/index.js';
-import { adminSessions } from '../../db/schema.js';
+import { admins, adminSessions } from '../../db/schema.js';
 import { firstOrNull, firstOrThrow } from './utils.js';
 
 export class PgAdminSessionRepo implements IAdminSessionRepo {
@@ -39,6 +39,27 @@ export class PgAdminSessionRepo implements IAdminSessionRepo {
         gt(adminSessions.expiresAt, new Date()),
       ))
       .orderBy(desc(adminSessions.lastSeenAt));
+  }
+
+  async findAllActive(): Promise<AdminSessionWithAdmin[]> {
+    return this.db
+      .select({
+        ...getTableColumns(adminSessions),
+        adminName: sql<string>`${admins.firstName} || ' ' || ${admins.lastName}`,
+        adminEmail: admins.email,
+      })
+      .from(adminSessions)
+      .innerJoin(admins, eq(adminSessions.adminId, admins.id))
+      .where(and(isNull(adminSessions.revokedAt), gt(adminSessions.expiresAt, new Date())))
+      .orderBy(desc(adminSessions.lastSeenAt));
+  }
+
+  async revokeAny(id: string): Promise<string | null> {
+    const rows = await this.db.update(adminSessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(adminSessions.id, id), isNull(adminSessions.revokedAt)))
+      .returning({ adminId: adminSessions.adminId });
+    return rows[0]?.adminId ?? null;
   }
 
   async touch(id: string): Promise<void> {

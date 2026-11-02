@@ -2,22 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { AppNotification } from "@/types/admin";
 
-/** Bell button of the topbar: opens the notifications panel. Used by both spaces. */
-export function Notifications({ initialItems }: { initialItems: AppNotification[] }) {
-  const [items, setItems] = useState(initialItems);
+interface NotificationsProps {
+  items: AppNotification[];
+  /** One notification, or every one when no id is given. */
+  onRead: (id?: string) => void;
+  onDelete?: (id: string) => void;
+}
+
+/** Bell button of the topbar: opens the notifications panel. Each space provides its items. */
+export function Notifications({ items, onRead: markRead, onDelete }: NotificationsProps) {
   const [open, setOpen] = useState(false);
   const unread = items.filter((item) => !item.read).length;
-
-  function markRead(id?: string) {
-    // API: mark one (or every) notification as read.
-    setItems(items.map((item) => (!id || item.id === id ? { ...item, read: true } : item)));
-  }
 
   return (
     <>
@@ -62,7 +63,12 @@ export function Notifications({ initialItems }: { initialItems: AppNotification[
               );
               const className = cn("flex w-full flex-col gap-1 border-b p-4 text-left hover:bg-muted", !item.read && "bg-secondary/50");
               return (
-                <li key={item.id}>
+                <li key={item.id} className="relative">
+                  {onDelete && (
+                    <Button variant="ghost" size="icon-xs" className="absolute top-2 right-2 z-10" aria-label={`Supprimer : ${item.title}`} onClick={() => onDelete(item.id)}>
+                      <X />
+                    </Button>
+                  )}
                   {item.href ? (
                     <Link
                       href={item.href}

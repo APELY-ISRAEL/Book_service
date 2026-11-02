@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,27 +14,41 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { adminApi, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { USERS } from "@/mocks/admin";
+import { useApi, useDebounced } from "@/lib/use-api";
+import type { Paginated, PlatformUser } from "@/types/admin";
 
 export default function UsersPage() {
-  const [users, setUsers] = useState(USERS);
   const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim());
+  const query = useMemo(() => ({ limit: "100", ...(term ? { search: term } : {}) }), [term]);
+  const { data, error: loadError, reload } = useApi<Paginated<PlatformUser>>("/admin/users", query, adminApi);
+  const [actionError, setActionError] = useState("");
+  const visible = data?.data;
 
-  // API: GET /admin/users?search=
-  const visible = users.filter((user) => `${user.name} ${user.email ?? ""}`.toLowerCase().includes(search.toLowerCase()));
-
-  function setActive(id: string, isActive: boolean) {
-    // API: PATCH /admin/users/:id/status { isActive }
-    setUsers(users.map((user) => (user.id === id ? { ...user, isActive } : user)));
+  async function setActive(id: string, isActive: boolean) {
+    setActionError("");
+    try {
+      await adminApi(`/admin/users/${id}/status`, { method: "PATCH", body: { isActive } });
+      reload();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
   }
 
-  function remove(id: string) {
-    // API: DELETE /admin/users/:id
-    setUsers(users.filter((user) => user.id !== id));
+  async function remove(id: string) {
+    setActionError("");
+    try {
+      await adminApi(`/admin/users/${id}`, { method: "DELETE" });
+      reload();
+    } catch (err) {
+      setActionError(errorMessage(err, { 409: "Ce compte a encore des établissements ou des réservations : désactivez-le plutôt." }));
+    }
   }
 
   return (
@@ -46,6 +60,8 @@ export default function UsersPage() {
         </div>
         <Input placeholder="Nom ou e-mail…" aria-label="Rechercher un utilisateur" value={search} onChange={(e) => setSearch(e.target.value)} className="sm:max-w-xs" />
       </div>
+
+      {(loadError || actionError) && <FieldError>{loadError || actionError}</FieldError>}
 
       <Card className="py-0">
         <Table>
@@ -59,7 +75,7 @@ export default function UsersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((user) => (
+            {visible?.map((user) => (
               <TableRow key={user.id}>
                 <TableCell>
                   <p className="font-bold">{user.name}</p>
@@ -89,6 +105,13 @@ export default function UsersPage() {
                 </TableCell>
               </TableRow>
             ))}
+            {visible?.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                  Aucun utilisateur trouvé.
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </Card>

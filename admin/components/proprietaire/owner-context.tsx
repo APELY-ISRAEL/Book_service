@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { api, errorMessage, getSession, type SessionUser } from "@/lib/api";
-import type { Shop } from "@/types/proprietaire";
+import { api, clearSession, errorMessage, getSession, leaveTo } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+import type { OwnerUser, Shop, ShopSettings } from "@/types/proprietaire";
 
 const SELECTED_SHOP_KEY = "owner-selected-shop";
 
@@ -17,8 +18,22 @@ function storedShopId() {
   }
 }
 
+/** Closes the session on the API, then reloads: the next account sees nothing of this one. */
+export async function logoutOwner() {
+  const session = getSession();
+  if (session) await api("/auth/logout", { method: "POST", body: { refreshToken: session.refreshToken } }).catch(() => {});
+  clearSession();
+  leaveTo("/connexion");
+}
+
+/** Currency of a shop, for its prices and totals. */
+export function useCurrency(shopId: string) {
+  return useApi<ShopSettings>(`/shops/${shopId}/settings`).data?.currency ?? "EUR";
+}
+
 interface OwnerContextValue {
-  user: SessionUser;
+  user: OwnerUser;
+  setUser: (user: OwnerUser) => void;
   shops: Shop[];
   /** The selected shop: null until the owner has created one. */
   shop: Shop | null;
@@ -38,7 +53,7 @@ export function useOwner() {
 /** Signed-in owner and their shops. Everything in the owner space follows the selected shop. */
 export function OwnerProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [user, setUser] = useState<OwnerUser | null>(null);
   const [shops, setShops] = useState<Shop[] | null>(null);
   const [shopId, setShopId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -62,15 +77,20 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const session = getSession();
-    if (session?.user.role !== "PROPRIETAIRE") {
+    if (!session) {
       router.replace("/connexion");
       return;
     }
     let stale = false;
-    api<Shop[]>("/me/shops")
-      .then((mine) => {
+    // The space only renders once the API has answered: the role and the profile come from it.
+    Promise.all([api<OwnerUser>("/me"), api<Shop[]>("/me/shops")])
+      .then(([me, mine]) => {
         if (stale) return;
-        setUser(session.user);
+        if (me.role !== "PROPRIETAIRE") {
+          router.replace("/connexion");
+          return;
+        }
+        setUser(me);
         setShops(mine);
         setShopId(storedShopId());
       })
@@ -96,7 +116,7 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
 
   const shop = shops.find((item) => item.id === shopId) ?? shops[0] ?? null;
 
-  return <OwnerContext.Provider value={{ user, shops, shop, selectShop, reloadShops }}>{children}</OwnerContext.Provider>;
+  return <OwnerContext.Provider value={{ user, setUser, shops, shop, selectShop, reloadShops }}>{children}</OwnerContext.Provider>;
 }
 
 /** Shown by the pages that need a shop while the owner has none. */

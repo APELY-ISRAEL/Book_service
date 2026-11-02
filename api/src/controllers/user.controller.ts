@@ -43,7 +43,7 @@ import { AvatarService, AvatarError } from "../services/avatar.service.js";
 import { RoleService } from "../services/role.service.js";
 import { UserProfileMapper } from "../services/user-profile.js";
 import { isStorageConfigured } from "../storage/index.js";
-import { authGuard } from "../middleware/auth.js";
+import { authGuard, requireRole } from "../middleware/auth.js";
 
 /**
  * User controller — the full user (non-admin) identity lifecycle.
@@ -229,7 +229,8 @@ export async function userController(app: FastifyInstance) {
     }
   });
 
-  app.delete("/me", { onRequest: [authGuard] }, async (req: any, reply) => {
+  // Owners deactivate their account instead (POST /me/deactivate): their history must stay traceable.
+  app.delete("/me", { onRequest: [authGuard, requireRole('CLIENT')] }, async (req: any, reply) => {
     try {
       await service.delete(req.userId);
       return reply.code(200).send({ message: 'Account deleted' });
@@ -274,7 +275,7 @@ export async function userController(app: FastifyInstance) {
   });
 
   app.delete("/me/:userId", {
-    onRequest: [authGuard],
+    onRequest: [authGuard, requireRole('CLIENT')],
     config: { zodSchema: { params: z.object({ userId: UserIdParam.shape.id }) } },
   }, async (req: any, reply) => {
     try {

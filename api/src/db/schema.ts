@@ -144,6 +144,8 @@ export const users = pgTable(
     phone: text('phone').unique(),
     passwordHash: text('password_hash').notNull(),
     isActive: boolean('is_active').notNull().default(false),
+    // Set when an admin or the owner deactivates the account: it can't come back with an activation code.
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     avatarKey: text('avatar_key'),
     // Ville affichée dans « Autour de vous » (mobile).
     city: text('city'),
@@ -507,6 +509,9 @@ export const avis = pgTable(
     moderationStatus: moderationStatusEnum('moderation_status'),
     reportedAt: timestamp('reported_at', { withTimezone: true }),
     reportReason: text('report_reason'),
+    // Réponse publique du propriétaire de l'établissement.
+    ownerReply: text('owner_reply'),
+    ownerRepliedAt: timestamp('owner_replied_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

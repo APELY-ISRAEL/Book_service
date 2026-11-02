@@ -16,6 +16,12 @@ export function toDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** Local "HH:mm" of an ISO date. */
+export function toTime(iso: string) {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 /** Monday of the week of `day`. */
 export function mondayOf(day: string) {
   return addDays(day, -((parseDay(day).getDay() + 6) % 7));

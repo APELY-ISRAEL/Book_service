@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createElement } from 'react';
-import type { AdminEntity, AdminTokenPurpose, IAdminRepo, IAdminSessionRepo, IAdminTokenRepo, PaginatedResult } from '../repositories/interfaces.js';
+import type { AdminEntity, AdminTokenPurpose, IAdminRepo, IAdminSessionRepo, IAdminTokenRepo, PaginatedResult, IAuditLogRepo } from '../repositories/interfaces.js';
 import type {
   ActivateAdminInput,
   AdminLoginInput,
@@ -20,6 +20,8 @@ import { AdminActivationEmail } from '../functions/admin-activation-email.js';
 import { AdminResetPasswordEmail } from '../functions/admin-reset-password.js';
 import { generateTotpSecret, totpUri, verifyTotp } from '../lib/totp.js';
 import { resolveObjectUrl } from '../storage/index.js';
+
+import { recordAudit } from './audit-log.service.js';
 
 export class AdminError extends AppError {}
 
@@ -51,7 +53,12 @@ export const toAdminView = (admin: AdminEntity): AdminView => ({
  * an admin session (hash of the JWT), optionally behind a TOTP code (2FA).
  */
 export class AdminService {
-  constructor(private repo: IAdminRepo, private tokenRepo: IAdminTokenRepo, private sessionRepo: IAdminSessionRepo) {}
+  constructor(
+    private repo: IAdminRepo,
+    private tokenRepo: IAdminTokenRepo,
+    private sessionRepo: IAdminSessionRepo,
+    private auditLogRepo: IAuditLogRepo,
+  ) {}
 
   // ── Auth ──
 
@@ -173,8 +180,11 @@ export class AdminService {
     return toAdminView(await this.requireAdmin(id));
   }
 
-  /** Outside production, the activation token/link are returned too (tests without email). */
-  async create(input: CreateAdminInput): Promise<AdminView & { activationToken?: string; activationLink?: string }> {
+  /**
+   * The activation token and link are returned to the inviting super admin, who can pass the
+   * link on when the email can't be delivered. (A super admin can already set any admin's password.)
+   */
+  async create(actorId: string, input: CreateAdminInput): Promise<AdminView & { activationToken?: string; activationLink?: string }> {
     await this.assertUnique(input);
 
     const now = new Date();
@@ -195,8 +205,13 @@ export class AdminService {
       updatedAt: now,
     });
     const { raw, link } = await this.issueToken(admin, 'activation');
-    const view = toAdminView(admin);
-    return process.env.NODE_ENV === 'production' ? view : { ...view, activationToken: raw, activationLink: link };
+    await recordAudit(this.auditLogRepo, actorId, {
+      action: 'admin.invite',
+      targetType: 'admin',
+      targetId: admin.id,
+      details: { name: `${admin.firstName} ${admin.lastName}`, role: admin.role },
+    });
+    return { ...toAdminView(admin), activationToken: raw, activationLink: link };
   }
 
   async update(actorId: string, id: string, input: UpdateAdminInput): Promise<AdminView> {
@@ -216,6 +231,18 @@ export class AdminService {
       ...(password ? { passwordHash: await hashPassword(password) } : {}),
     });
     if (!updated) throw new AdminError('Admin not found', 404);
+    // A deactivated admin is logged out everywhere.
+    if (input.isActive === false) await this.sessionRepo.revokeAllExcept(id, null);
+    await recordAudit(this.auditLogRepo, actorId, {
+      action: 'admin.update',
+      targetType: 'admin',
+      targetId: id,
+      details: {
+        name: `${updated.firstName} ${updated.lastName}`,
+        ...(input.role ? { role: input.role } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
     return toAdminView(updated);
   }
 
@@ -224,6 +251,12 @@ export class AdminService {
     const admin = await this.requireAdmin(id);
     if (admin.role === 'super_admin' && admin.isActive) await this.assertAnotherSuperAdmin(id);
     await this.repo.delete(id);
+    await recordAudit(this.auditLogRepo, actorId, {
+      action: 'admin.delete',
+      targetType: 'admin',
+      targetId: id,
+      details: { name: `${admin.firstName} ${admin.lastName}` },
+    });
   }
 
   // ── Internals ──

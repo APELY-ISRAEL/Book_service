@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { NoShop, useOwner } from "@/components/proprietaire/owner-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,77 +11,118 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { addDays, parseDay } from "@/lib/dates";
-import { formatEuro } from "@/lib/format";
-import { CASH_ENTRIES, SERVICES, TEAM, TODAY } from "@/mocks/proprietaire";
-import type { CashEntry, PaymentMethod } from "@/types/proprietaire";
+import { api, errorMessage } from "@/lib/api";
+import { addDays, parseDay, toDay, toTime } from "@/lib/dates";
+import { formatMoney } from "@/lib/format";
+import { useApi } from "@/lib/use-api";
+import type { Paginated } from "@/types/admin";
+import { PAYMENT_METHOD_LABELS, type ApiStaffMember, type Payment, type PaymentMethod, type PaymentSummary, type ShopSettings } from "@/types/proprietaire";
 
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: "Espèces",
-  card: "Carte",
-  mobile: "Mobile Money",
-  transfer: "Virement",
-};
-
-const METHOD_ITEMS = Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label }));
-const SERVICE_ITEMS = SERVICES.map((service) => ({ value: service.id, label: service.name }));
-const MEMBER_ITEMS = TEAM.map((member) => ({ value: member.id, label: member.name }));
-
-const EMPTY_FORM = { clientName: "", time: "", serviceId: SERVICES[0].id, memberId: TEAM[0].id, amount: String(SERVICES[0].price), method: "cash" as PaymentMethod };
+const NONE = "none";
+const EMPTY_FORM = { clientName: "", time: "", serviceId: NONE, memberId: NONE, amount: "", method: "cash" as PaymentMethod };
 
 export default function ComptabilitePage() {
-  const [entries, setEntries] = useState(CASH_ENTRIES);
-  const [day, setDay] = useState(TODAY);
-  const [closedDays, setClosedDays] = useState<string[]>([]);
+  const { shop } = useOwner();
+  if (!shop) return <NoShop />;
+  return <ShopAccounting key={shop.id} shopId={shop.id} />;
+}
+
+function ShopAccounting({ shopId }: { shopId: string }) {
+  const [today] = useState(() => toDay(new Date()));
+  const [day, setDay] = useState(today);
+  const range = useMemo(() => ({ from: parseDay(day).toISOString(), to: parseDay(addDays(day, 1)).toISOString() }), [day]);
+  const listQuery = useMemo(() => ({ ...range, limit: "100" }), [range]);
+  const { data: payments, error: loadError, reload: reloadPayments } = useApi<Paginated<Payment>>(`/shops/${shopId}/payments`, listQuery);
+  const { data: summary, reload: reloadSummary } = useApi<PaymentSummary>(`/shops/${shopId}/payments/summary`, range);
+  const { data: services } = useApi<{ id: string; name: string; price: number }[]>(`/me/shops/${shopId}/services`);
+  const { data: staff } = useApi<ApiStaffMember[]>(`/shops/${shopId}/staff`);
+  const { data: settings } = useApi<ShopSettings>(`/shops/${shopId}/settings`);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  const dayEntries = entries.filter((entry) => entry.date === day).sort((a, b) => a.time.localeCompare(b.time));
-  const total = dayEntries.reduce((sum, entry) => sum + entry.amount, 0);
+  const currency = summary?.currency ?? settings?.currency ?? "EUR";
+  const dayEntries = [...(payments?.data ?? [])].sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  const total = summary?.total ?? 0;
   const walkIns = dayEntries.filter((entry) => entry.source === "walk-in").length;
-  const isClosed = closedDays.includes(day);
+  const methodItems = (settings?.paymentMethods ?? []).map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
+  const serviceItems = [{ value: NONE, label: "Autre" }, ...(services ?? []).map((service) => ({ value: service.id, label: service.name }))];
+  const memberItems = [{ value: NONE, label: "Non précisé" }, ...(staff ?? []).map((member) => ({ value: member.id, label: member.name }))];
+  const byMethod = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => ({ label: PAYMENT_METHOD_LABELS[method], amount: summary?.byMethod[method] ?? 0 }));
 
-  const byMethod = METHOD_ITEMS.map((item) => ({
-    label: item.label,
-    amount: dayEntries.filter((entry) => entry.method === item.value).reduce((sum, entry) => sum + entry.amount, 0),
-  }));
-  const byMember = TEAM.map((member) => {
-    const memberEntries = dayEntries.filter((entry) => entry.memberId === member.id);
-    return { name: member.name, count: memberEntries.length, amount: memberEntries.reduce((sum, entry) => sum + entry.amount, 0) };
-  });
+  function reload() {
+    reloadPayments();
+    reloadSummary();
+  }
 
   function openDialog() {
     const now = new Date();
-    setForm({ ...EMPTY_FORM, time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` });
+    setForm({
+      ...EMPTY_FORM,
+      time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+      method: settings?.paymentMethods[0] ?? "cash",
+    });
+    setEditingId(null);
+    setError("");
+    setDialogOpen(true);
+  }
+
+  function openEdit(entry: Payment) {
+    setForm({
+      clientName: entry.clientName,
+      time: toTime(entry.paidAt),
+      serviceId: entry.serviceId ?? NONE,
+      memberId: entry.staffId ?? NONE,
+      amount: String(entry.amount),
+      method: entry.method,
+    });
+    setEditingId(entry.id);
     setError("");
     setDialogOpen(true);
   }
 
   function chooseService(serviceId: string) {
     // The price is pre-filled from the service and can still be changed (discount, extra…).
-    const service = SERVICES.find((item) => item.id === serviceId);
-    setForm({ ...form, serviceId, amount: String(service?.price ?? "") });
+    const service = services?.find((item) => item.id === serviceId);
+    setForm({ ...form, serviceId, amount: service ? String(service.price) : form.amount });
   }
 
-  function addEntry(event: FormEvent<HTMLFormElement>) {
+  async function addEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(form.amount.replace(",", "."));
     if (!form.time || Number.isNaN(amount) || amount <= 0) return setError("Indiquez l'heure et un montant valide.");
-    // API: record a walk-in payment for the shop.
-    const entry: CashEntry = {
-      id: crypto.randomUUID(),
-      date: day,
-      time: form.time,
-      clientName: form.clientName.trim() || "Client de passage",
-      serviceId: form.serviceId,
-      memberId: form.memberId,
-      amount,
-      method: form.method,
-      source: "walk-in",
-    };
-    setEntries([...entries, entry]);
-    setDialogOpen(false);
+    const clientName = form.clientName.trim();
+    if (clientName.length === 1) return setError("Le nom du client contient au moins 2 caractères.");
+    setError("");
+    const [hours, minutes] = form.time.split(":").map(Number);
+    const paidAt = parseDay(day);
+    paidAt.setHours(hours, minutes);
+    try {
+      const fields = { clientName: clientName || "Client de passage", amount, method: form.method, paidAt: paidAt.toISOString() };
+      const serviceId = form.serviceId === NONE ? null : form.serviceId;
+      const staffId = form.memberId === NONE ? null : form.memberId;
+      if (editingId) {
+        await api(`/payments/${editingId}`, { method: "PATCH", body: { ...fields, serviceId, staffId } });
+      } else {
+        await api(`/shops/${shopId}/payments`, { method: "POST", body: { ...fields, ...(serviceId ? { serviceId } : {}), ...(staffId ? { staffId } : {}) } });
+      }
+      setDialogOpen(false);
+      reload();
+    } catch (err) {
+      setError(errorMessage(err, { 400: "Ce moyen de paiement n'est pas accepté : vérifiez les paramètres." }));
+    }
+  }
+
+  async function removeEntry(id: string) {
+    setActionError("");
+    try {
+      await api(`/payments/${id}`, { method: "DELETE" });
+      reload();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
   }
 
   return (
@@ -90,16 +132,10 @@ export default function ComptabilitePage() {
           <h1 className="text-2xl font-extrabold">Comptabilité</h1>
           <p className="text-muted-foreground">Les comptes de la journée : tous les passages encaissés, avec ou sans réservation.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" disabled={isClosed} onClick={() => setClosedDays([...closedDays, day])}>
-            <Lock />
-            Clôturer la journée
-          </Button>
-          <Button disabled={isClosed} onClick={openDialog}>
-            <Plus />
-            Ajouter un passage
-          </Button>
-        </div>
+        <Button onClick={openDialog}>
+          <Plus />
+          Ajouter un passage
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -109,21 +145,22 @@ export default function ComptabilitePage() {
         <Button variant="outline" size="icon" aria-label="Jour suivant" onClick={() => setDay(addDays(day, 1))}>
           <ChevronRight />
         </Button>
-        <Button variant="outline" onClick={() => setDay(TODAY)}>
+        <Button variant="outline" onClick={() => setDay(today)}>
           Aujourd&apos;hui
         </Button>
         <span className="ml-2 font-bold first-letter:uppercase">
           {parseDay(day).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         </span>
-        {isClosed && <Badge variant="secondary">Journée clôturée</Badge>}
       </div>
+
+      {(loadError || actionError) && <FieldError>{loadError || actionError}</FieldError>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Total encaissé", value: formatEuro(total) },
-          { label: "Passages", value: String(dayEntries.length) },
+          { label: "Total encaissé", value: formatMoney(total, currency) },
+          { label: "Passages", value: String(summary?.count ?? 0) },
           { label: "Dont sans réservation", value: String(walkIns) },
-          { label: "Panier moyen", value: dayEntries.length ? formatEuro(total / dayEntries.length) : "—" },
+          { label: "Panier moyen", value: summary?.count ? formatMoney(summary.averageTicket, currency) : "—" },
         ].map((kpi) => (
           <Card key={kpi.label}>
             <CardHeader>
@@ -150,7 +187,7 @@ export default function ComptabilitePage() {
             <TableBody>
               {dayEntries.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="font-bold">{entry.time}</TableCell>
+                  <TableCell className="font-bold">{toTime(entry.paidAt)}</TableCell>
                   <TableCell>
                     <p className="font-semibold">{entry.clientName}</p>
                     <Badge variant={entry.source === "walk-in" ? "outline" : "secondary"}>
@@ -158,16 +195,21 @@ export default function ComptabilitePage() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <p>{SERVICES.find((service) => service.id === entry.serviceId)?.name}</p>
-                    <p className="text-xs text-muted-foreground">{TEAM.find((member) => member.id === entry.memberId)?.name}</p>
+                    <p>{services?.find((service) => service.id === entry.serviceId)?.name ?? "—"}</p>
+                    <p className="text-xs text-muted-foreground">{staff?.find((member) => member.id === entry.staffId)?.name}</p>
                   </TableCell>
-                  <TableCell>{METHOD_LABELS[entry.method]}</TableCell>
-                  <TableCell className="text-right font-bold">{formatEuro(entry.amount)}</TableCell>
+                  <TableCell>{PAYMENT_METHOD_LABELS[entry.method]}</TableCell>
+                  <TableCell className="text-right font-bold">{formatMoney(entry.amount, currency)}</TableCell>
                   <TableCell className="text-right">
-                    {entry.source === "walk-in" && !isClosed && (
-                      <Button variant="ghost" size="icon" aria-label="Supprimer ce passage" onClick={() => setEntries(entries.filter((item) => item.id !== entry.id))}>
-                        <Trash2 />
-                      </Button>
+                    {entry.source === "walk-in" && (
+                      <>
+                        <Button variant="ghost" size="icon" aria-label="Modifier ce passage" onClick={() => openEdit(entry)}>
+                          <Pencil />
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label="Supprimer ce passage" onClick={() => removeEntry(entry.id)}>
+                          <Trash2 />
+                        </Button>
+                      </>
                     )}
                   </TableCell>
                 </TableRow>
@@ -185,7 +227,7 @@ export default function ComptabilitePage() {
                 <TableCell colSpan={4} className="font-bold">
                   Total de la journée
                 </TableCell>
-                <TableCell className="text-right font-extrabold">{formatEuro(total)}</TableCell>
+                <TableCell className="text-right font-extrabold">{formatMoney(total, currency)}</TableCell>
                 <TableCell />
               </TableRow>
             </TableFooter>
@@ -202,7 +244,7 @@ export default function ComptabilitePage() {
               {byMethod.map((item) => (
                 <div key={item.label} className="flex justify-between">
                   <span>{item.label}</span>
-                  <span className="font-bold">{formatEuro(item.amount)}</span>
+                  <span className="font-bold">{formatMoney(item.amount, currency)}</span>
                 </div>
               ))}
             </CardContent>
@@ -212,12 +254,13 @@ export default function ComptabilitePage() {
               <CardTitle>Par professionnel</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
-              {byMember.map((item) => (
-                <div key={item.name} className="flex justify-between">
+              {summary?.byStaff.length === 0 && <p className="text-muted-foreground">Aucun passage ce jour-là.</p>}
+              {summary?.byStaff.map((item) => (
+                <div key={item.staffId ?? "none"} className="flex justify-between">
                   <span>
-                    {item.name} · {item.count} passage{item.count > 1 ? "s" : ""}
+                    {item.name ?? "Non précisé"} · {item.count} passage{item.count > 1 ? "s" : ""}
                   </span>
-                  <span className="font-bold">{formatEuro(item.amount)}</span>
+                  <span className="font-bold">{formatMoney(item.total, currency)}</span>
                 </div>
               ))}
             </CardContent>
@@ -228,7 +271,7 @@ export default function ComptabilitePage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Ajouter un passage</DialogTitle>
+            <DialogTitle>{editingId ? "Modifier ce passage" : "Ajouter un passage"}</DialogTitle>
             <DialogDescription>Pour un client venu sans réservation.</DialogDescription>
           </DialogHeader>
           <form id="cash-entry" onSubmit={addEntry} noValidate>
@@ -245,12 +288,12 @@ export default function ComptabilitePage() {
               </div>
               <Field>
                 <FieldLabel htmlFor="service">Prestation</FieldLabel>
-                <Select items={SERVICE_ITEMS} value={form.serviceId} onValueChange={(value) => value && chooseService(value)}>
+                <Select items={serviceItems} value={form.serviceId} onValueChange={(value) => value && chooseService(value)}>
                   <SelectTrigger id="service" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SERVICE_ITEMS.map((item) => (
+                    {serviceItems.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
                       </SelectItem>
@@ -261,12 +304,12 @@ export default function ComptabilitePage() {
               <div className="grid grid-cols-2 gap-4">
                 <Field>
                   <FieldLabel htmlFor="member">Professionnel</FieldLabel>
-                  <Select items={MEMBER_ITEMS} value={form.memberId} onValueChange={(value) => value && setForm({ ...form, memberId: value })}>
+                  <Select items={memberItems} value={form.memberId} onValueChange={(value) => value && setForm({ ...form, memberId: value })}>
                     <SelectTrigger id="member" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {MEMBER_ITEMS.map((item) => (
+                      {memberItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                           {item.label}
                         </SelectItem>
@@ -275,18 +318,18 @@ export default function ComptabilitePage() {
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="amount">Montant (€)</FieldLabel>
+                  <FieldLabel htmlFor="amount">Montant ({currency})</FieldLabel>
                   <Input id="amount" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
                 </Field>
               </div>
               <Field>
                 <FieldLabel htmlFor="method">Moyen de paiement</FieldLabel>
-                <Select items={METHOD_ITEMS} value={form.method} onValueChange={(value) => value && setForm({ ...form, method: value as PaymentMethod })}>
+                <Select items={methodItems} value={form.method} onValueChange={(value) => value && setForm({ ...form, method: value as PaymentMethod })}>
                   <SelectTrigger id="method" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {METHOD_ITEMS.map((item) => (
+                    {methodItems.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
                       </SelectItem>

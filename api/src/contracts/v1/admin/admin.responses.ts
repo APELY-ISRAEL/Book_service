@@ -28,8 +28,8 @@ export const AdminResponse = z.object({
 });
 
 // ── Created Admin Response ──
-// POST /admin/admins. Outside production only, the activation token and link
-// are returned too, so the flow can be tested without receiving the email.
+// POST /admin/admins. The activation token and link are returned to the inviting
+// super admin, who can pass the link on when the email can't be delivered.
 
 export const CreatedAdminResponse = AdminResponse.extend({
   activationToken: z.string().optional(),

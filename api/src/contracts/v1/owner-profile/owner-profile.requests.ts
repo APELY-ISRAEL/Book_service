@@ -23,5 +23,14 @@ export const UpdateOnboardingStepRequest = z.object({
 
 // ── Type exports ──
 
+// ── Deactivate Account Request ──
+// An owner can't delete their account (bookings and takings must stay traceable):
+// they deactivate it, with their password. Only an admin can bring it back.
+
+export const DeactivateAccountRequest = z.object({
+  password: z.string().min(1, 'Password is required'),
+}).strict();
+
+export type DeactivateAccountInput = z.infer<typeof DeactivateAccountRequest>;
 export type UpdateOwnerProfileInput = z.infer<typeof UpdateOwnerProfileRequest>;
 export type UpdateOnboardingStepInput = z.infer<typeof UpdateOnboardingStepRequest>;

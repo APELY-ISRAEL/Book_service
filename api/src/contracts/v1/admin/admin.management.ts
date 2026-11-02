@@ -1,3 +1,4 @@
+import { BookingStatusSchema } from '../booking/booking.responses.js';
 import { z } from 'zod';
 import { booleanQuery, optionalText } from '../shared/fields.js';
 import { paginationQueryShape, paginated } from '../shared/pagination.js';
@@ -82,6 +83,25 @@ export const UpdateShopStatusRequest = z.object({
 export const UpdateShopVerificationRequest = z.object({
   isVerified: z.boolean(),
 }).strict();
+
+// ── Bookings (admin view, read only: each shop manages its own; prices stay with the shop) ──
+
+export const AdminBookingListQuery = z.object({
+  ...paginationQueryShape,
+  search: z.string().trim().optional(),
+  status: BookingStatusSchema.optional(),
+});
+
+export const AdminBookingResponse = z.object({
+  id: z.string().uuid(),
+  clientName: z.string(),
+  shopName: z.string(),
+  serviceName: z.string(),
+  startAt: z.string().datetime(),
+  status: BookingStatusSchema,
+});
+
+export const PaginatedAdminBookingsResponse = paginated(AdminBookingResponse);
 
 // ── Owners (admin view) ──
 
@@ -196,6 +216,7 @@ export type AdminShopResponseType = z.infer<typeof AdminShopResponse>;
 export type PaginatedAdminShopsResponseType = z.infer<typeof PaginatedAdminShopsResponse>;
 export type UpdateShopStatusInput = z.infer<typeof UpdateShopStatusRequest>;
 export type UpdateShopVerificationInput = z.infer<typeof UpdateShopVerificationRequest>;
+export type AdminBookingListQueryInput = z.infer<typeof AdminBookingListQuery>;
 export type AdminOwnerResponseType = z.infer<typeof AdminOwnerResponse>;
 export type PaginatedAdminOwnersResponseType = z.infer<typeof PaginatedAdminOwnersResponse>;
 export type AdminOwnerListQueryInput = z.infer<typeof AdminOwnerListQuery>;

@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
 import { ADMIN_NAV, isActive } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { CURRENT_ADMIN } from "@/mocks/admin";
+import { useAdmin } from "./admin-context";
 
 /** Pages of the admin console. Also used in the mobile menu (topbar). */
 export function AdminNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const items = ADMIN_NAV.filter((item) => !item.superAdminOnly || CURRENT_ADMIN.role === "super_admin");
+  const { isSuperAdmin } = useAdmin();
+  const items = ADMIN_NAV.filter((item) => !item.superAdminOnly || isSuperAdmin);
 
   return (
     <nav aria-label="Navigation principale" className="flex flex-col gap-1">

@@ -1,4 +1,5 @@
-import type { IUserRefreshSessionRepo, IUserRepo, PaginatedResult, UserProfile } from '../repositories/interfaces.js';
+import type { IUserRefreshSessionRepo, IUserRepo, PaginatedResult, UserProfile, IAuditLogRepo } from '../repositories/interfaces.js';
+import { recordAudit } from './audit-log.service.js';
 import type { PaginationQueryInput, UpdateUserStatusInput } from '../contracts/v1/admin/index.js';
 import { AppError, isForeignKeyViolation } from '../lib/errors.js';
 
@@ -25,7 +26,11 @@ const toView = (user: UserProfile): AdminUserView => ({
 
 /** Platform users as seen (and moderated) by admins. */
 export class AdminUserService {
-  constructor(private userRepo: IUserRepo, private refreshSessionRepo: IUserRefreshSessionRepo) {}
+  constructor(
+    private userRepo: IUserRepo,
+    private refreshSessionRepo: IUserRefreshSessionRepo,
+    private auditLogRepo: IAuditLogRepo,
+  ) {}
 
   async list(query: PaginationQueryInput): Promise<PaginatedResult<AdminUserView>> {
     const result = await this.userRepo.findAll(query);
@@ -36,17 +41,23 @@ export class AdminUserService {
     return toView(await this.requireUser(id));
   }
 
-  async setStatus(id: string, input: UpdateUserStatusInput): Promise<AdminUserView> {
+  async setStatus(adminId: string, id: string, input: UpdateUserStatusInput): Promise<AdminUserView> {
     await this.requireUser(id);
-    const updated = await this.userRepo.update(id, { isActive: input.isActive });
+    const updated = await this.userRepo.update(id, { isActive: input.isActive, deactivatedAt: input.isActive ? null : new Date() });
     if (!updated) throw new AdminUserError('User not found', 404);
     // A deactivated user is logged out everywhere.
     if (!input.isActive) await this.refreshSessionRepo.revokeAllForUser(id);
+    await recordAudit(this.auditLogRepo, adminId, {
+      action: input.isActive ? 'user.activate' : 'user.deactivate',
+      targetType: 'user',
+      targetId: id,
+      details: { name: `${updated.firstName} ${updated.lastName}` },
+    });
     return toView(updated);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.requireUser(id);
+  async delete(adminId: string, id: string): Promise<void> {
+    const user = await this.requireUser(id);
     try {
       await this.userRepo.delete(id);
     } catch (err) {
@@ -55,6 +66,12 @@ export class AdminUserService {
       }
       throw err;
     }
+    await recordAudit(this.auditLogRepo, adminId, {
+      action: 'user.delete',
+      targetType: 'user',
+      targetId: id,
+      details: { name: `${user.firstName} ${user.lastName}` },
+    });
   }
 
   private async requireUser(id: string): Promise<UserProfile> {

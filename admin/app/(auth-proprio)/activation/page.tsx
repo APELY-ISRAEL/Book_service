@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ActivationForm } from "@/components/auth/activation-form";
+import { ActivationForm } from "@/components/proprietaire/activation-form";
 import { AuthLayout } from "@/components/auth/auth-layout";
 
 /** Reached after signup: /activation?email=… */

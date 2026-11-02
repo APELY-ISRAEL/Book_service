@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/auth/password-input";
+import { useAdmin } from "@/components/admin/admin-context";
+import { SessionsCard, TwoFactorCard } from "@/components/admin/security-cards";
 import { AvatarUpload } from "@/components/avatar-upload";
-import { Badge } from "@/components/ui/badge";
+import { isValidPhone, PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -11,9 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { adminApi, errorMessage } from "@/lib/api";
 import { initials } from "@/lib/format";
 import { isStrongPassword, STRONG_PASSWORD_HINT } from "@/lib/validation";
-import { ADMIN_SESSIONS, CURRENT_ADMIN, PLATFORM_SETTINGS } from "@/mocks/admin";
+import { useApi } from "@/lib/use-api";
+import type { Admin, PlatformSettings } from "@/types/admin";
 
 const TIMEZONES = [
   { value: "Europe/Paris", label: "Europe/Paris (UTC+1/+2)" },
@@ -26,39 +30,52 @@ const LANGUAGES = [
 ];
 
 export default function SettingsPage() {
-  const isSuperAdmin = CURRENT_ADMIN.role === "super_admin";
+  const { admin, isSuperAdmin, setAdmin } = useAdmin();
   const [profile, setProfile] = useState({
-    firstName: CURRENT_ADMIN.firstName,
-    lastName: CURRENT_ADMIN.lastName,
-    email: CURRENT_ADMIN.email,
-    phoneNumber: CURRENT_ADMIN.phoneNumber ?? "",
+    firstName: admin.firstName,
+    lastName: admin.lastName,
+    phoneNumber: admin.phoneNumber ?? "",
   });
   const [passwords, setPasswords] = useState({ current: "", next: "" });
-  const [twoFactor, setTwoFactor] = useState(true);
-  const [sessions, setSessions] = useState(ADMIN_SESSIONS);
-  const [platform, setPlatform] = useState(PLATFORM_SETTINGS);
+  const { data: platform } = useApi<PlatformSettings>("/admin/settings", undefined, adminApi);
   const [message, setMessage] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [error, setError] = useState("");
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // API: PATCH /admin/me { firstName, lastName, email, phoneNumber }
-    setMessage("Profil enregistré.");
+    setMessage("");
+    setProfileError("");
+    const { firstName, lastName, phoneNumber } = profile;
+    if (phoneNumber && !isValidPhone(phoneNumber)) return setProfileError("Ce numéro de téléphone n'est pas valide pour le pays choisi.");
+    try {
+      const updated = await adminApi<Admin>("/admin/me", {
+        method: "PATCH",
+        body: { firstName: firstName.trim(), lastName: lastName.trim(), ...(phoneNumber ? { phoneNumber } : {}) },
+      });
+      setAdmin(updated);
+      setMessage("Profil enregistré.");
+    } catch (err) {
+      setProfileError(errorMessage(err, { 409: "Ce numéro de téléphone est déjà utilisé." }));
+    }
   }
 
-  function savePassword(event: FormEvent<HTMLFormElement>) {
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
     if (!passwords.current || !isStrongPassword(passwords.next)) return setError(STRONG_PASSWORD_HINT);
-    // API: PATCH /admin/me/password { currentPassword, newPassword }
     setError("");
-    setPasswords({ current: "", next: "" });
-    setMessage("Mot de passe modifié.");
-  }
-
-  function savePlatform(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // API: platform settings (route to come).
-    setMessage("Paramètres de la plateforme enregistrés.");
+    try {
+      await adminApi("/admin/me/password", {
+        method: "PATCH",
+        body: { currentPassword: passwords.current, newPassword: passwords.next },
+        checksCredentials: true,
+      });
+      setPasswords({ current: "", next: "" });
+      setMessage("Mot de passe modifié.");
+    } catch (err) {
+      setError(errorMessage(err, { 401: "Le mot de passe actuel est incorrect." }));
+    }
   }
 
   return (
@@ -90,7 +107,7 @@ export default function SettingsPage() {
             <CardContent>
               <form onSubmit={saveProfile}>
                 <FieldGroup>
-                  <AvatarUpload initials={initials(`${profile.firstName} ${profile.lastName}`)} />
+                  <AvatarUpload space="admin" initials={initials(`${profile.firstName} ${profile.lastName}`)} url={admin.avatarUrl} onChange={(avatarUrl) => setAdmin({ ...admin, avatarUrl })} />
                   <div className="grid grid-cols-2 gap-4">
                     <Field>
                       <FieldLabel htmlFor="first-name">Prénom</FieldLabel>
@@ -103,12 +120,14 @@ export default function SettingsPage() {
                   </div>
                   <Field>
                     <FieldLabel htmlFor="email">Adresse e-mail</FieldLabel>
-                    <Input id="email" type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
+                    <Input id="email" type="email" value={admin.email} disabled />
+                    <FieldDescription>Elle sert à vous connecter et à tracer vos actions : non modifiable ici.</FieldDescription>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="phone">Téléphone</FieldLabel>
-                    <Input id="phone" type="tel" placeholder="+33 6 12 34 56 78" value={profile.phoneNumber} onChange={(e) => setProfile({ ...profile, phoneNumber: e.target.value })} />
+                    <PhoneInput id="phone" value={profile.phoneNumber} onChange={(phoneNumber) => setProfile({ ...profile, phoneNumber })} />
                   </Field>
+                  {profileError && <FieldError>{profileError}</FieldError>}
                   <Button type="submit" className="self-end">
                     Enregistrer
                   </Button>
@@ -145,129 +164,107 @@ export default function SettingsPage() {
 
         {/* ── Sécurité ── */}
         <TabsContent value="securite" className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Double authentification</CardTitle>
-              <CardDescription>Un code est demandé à chaque nouvelle connexion.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* API: two-factor authentication (route to come). */}
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldLabel htmlFor="two-factor">Activer la double authentification</FieldLabel>
-                  <FieldDescription>Fortement recommandée pour les comptes administrateurs.</FieldDescription>
-                </FieldContent>
-                <Switch id="two-factor" checked={twoFactor} onCheckedChange={setTwoFactor} />
-              </Field>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Sessions ouvertes</CardTitle>
-              <CardDescription>Les appareils connectés à votre compte.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {sessions.map((session) => (
-                <div key={session.id} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-                  <div>
-                    <p className="font-bold">
-                      {session.device} {session.current && <Badge variant="secondary">Cet appareil</Badge>}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {session.place} · {session.when}
-                    </p>
-                  </div>
-                  {!session.current && (
-                    // API: revoke a session (route to come).
-                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setSessions(sessions.filter((s) => s.id !== session.id))}>
-                      Déconnecter
-                    </Button>
-                  )}
-                </div>
-              ))}
-              {sessions.length > 1 && (
-                <Button variant="outline" onClick={() => setSessions(sessions.filter((session) => session.current))}>
-                  Déconnecter tous les autres appareils
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+          <TwoFactorCard />
+          <SessionsCard />
         </TabsContent>
 
         {/* ── Plateforme (Super Admin) ── */}
         {isSuperAdmin && (
           <TabsContent value="plateforme">
-            <Card className="max-w-3xl">
-              <CardHeader>
-                <CardTitle>Plateforme</CardTitle>
-                <CardDescription>S&apos;applique à tous les établissements. Réservé au Super Admin.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={savePlatform}>
-                  <FieldGroup>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor="platform-name">Nom de la plateforme</FieldLabel>
-                        <Input id="platform-name" value={platform.name} onChange={(e) => setPlatform({ ...platform, name: e.target.value })} />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="support-email">E-mail du support</FieldLabel>
-                        <Input id="support-email" type="email" value={platform.supportEmail} onChange={(e) => setPlatform({ ...platform, supportEmail: e.target.value })} />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="timezone">Fuseau horaire par défaut</FieldLabel>
-                        <Select items={TIMEZONES} value={platform.timezone} onValueChange={(timezone) => timezone && setPlatform({ ...platform, timezone })}>
-                          <SelectTrigger id="timezone" className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TIMEZONES.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="language">Langue par défaut</FieldLabel>
-                        <Select items={LANGUAGES} value={platform.language} onValueChange={(language) => language && setPlatform({ ...platform, language })}>
-                          <SelectTrigger id="language" className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {LANGUAGES.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    </div>
-                    <Field orientation="horizontal">
-                      <FieldContent>
-                        <FieldLabel htmlFor="maintenance">Mode maintenance</FieldLabel>
-                        <FieldDescription>Les réservations sont suspendues sur toute la plateforme.</FieldDescription>
-                      </FieldContent>
-                      <Switch id="maintenance" checked={platform.maintenance} onCheckedChange={(maintenance) => setPlatform({ ...platform, maintenance })} />
-                    </Field>
-                    {platform.maintenance && (
-                      <p role="alert" className="rounded-lg bg-warning-soft p-3 text-sm font-semibold text-warning">
-                        Dès l&apos;enregistrement, plus aucun client ne pourra réserver. Pensez à prévenir les établissements.
-                      </p>
-                    )}
-                    <Button type="submit" className="self-end">
-                      Enregistrer
-                    </Button>
-                  </FieldGroup>
-                </form>
-              </CardContent>
-            </Card>
+            {platform && <PlatformCard initial={platform} onSaved={setMessage} />}
           </TabsContent>
         )}
       </Tabs>
     </>
+  );
+}
+
+/** Editable by the Super Admin only (the API refuses the others). */
+function PlatformCard({ initial, onSaved }: { initial: PlatformSettings; onSaved: (message: string) => void }) {
+  const [platform, setPlatform] = useState(initial);
+  const [error, setError] = useState("");
+  const timezones = TIMEZONES.some((item) => item.value === platform.timezone) ? TIMEZONES : [...TIMEZONES, { value: platform.timezone, label: platform.timezone }];
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      const { name, supportEmail, timezone, language, maintenance } = platform;
+      await adminApi("/admin/settings", { method: "PATCH", body: { name: name.trim(), supportEmail: supportEmail.trim(), timezone, language, maintenance } });
+      onSaved("Paramètres de la plateforme enregistrés.");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <Card className="max-w-3xl">
+      <CardHeader>
+        <CardTitle>Plateforme</CardTitle>
+        <CardDescription>S&apos;applique à tous les établissements. Réservé au Super Admin.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={save} noValidate>
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="platform-name">Nom de la plateforme</FieldLabel>
+                <Input id="platform-name" value={platform.name} onChange={(e) => setPlatform({ ...platform, name: e.target.value })} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="support-email">E-mail du support</FieldLabel>
+                <Input id="support-email" type="email" value={platform.supportEmail} onChange={(e) => setPlatform({ ...platform, supportEmail: e.target.value })} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="timezone">Fuseau horaire par défaut</FieldLabel>
+                <Select items={timezones} value={platform.timezone} onValueChange={(timezone) => timezone && setPlatform({ ...platform, timezone })}>
+                  <SelectTrigger id="timezone" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {timezones.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="language">Langue par défaut</FieldLabel>
+                <Select items={LANGUAGES} value={platform.language} onValueChange={(language) => language && setPlatform({ ...platform, language })}>
+                  <SelectTrigger id="language" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGUAGES.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldLabel htmlFor="maintenance">Mode maintenance</FieldLabel>
+                <FieldDescription>Les réservations sont suspendues sur toute la plateforme.</FieldDescription>
+              </FieldContent>
+              <Switch id="maintenance" checked={platform.maintenance} onCheckedChange={(maintenance) => setPlatform({ ...platform, maintenance })} />
+            </Field>
+            {platform.maintenance && (
+              <p role="alert" className="rounded-lg bg-warning-soft p-3 text-sm font-semibold text-warning">
+                Dès l&apos;enregistrement, plus aucun client ne pourra réserver. Pensez à prévenir les établissements.
+              </p>
+            )}
+            {error && <FieldError>{error}</FieldError>}
+            <Button type="submit" className="self-end">
+              Enregistrer
+            </Button>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

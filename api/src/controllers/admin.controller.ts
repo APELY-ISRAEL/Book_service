@@ -48,7 +48,7 @@ import { storageGuard } from './shared.js';
  * self-service /admin/me/*, and admin management /admin/admins (super_admin).
  */
 export async function adminController(app: FastifyInstance) {
-  const service = new AdminService(app.adminRepo, app.adminTokenRepo, app.adminSessionRepo);
+  const service = new AdminService(app.adminRepo, app.adminTokenRepo, app.adminSessionRepo, app.auditLogRepo);
   const avatars = new AvatarService(app.adminRepo, 'admin');
   const superAdminOnly = [adminAuthGuard, superAdminGuard];
 
@@ -177,10 +177,10 @@ export async function adminController(app: FastifyInstance) {
     onRequest: superAdminOnly,
     config: {
       zodSchema: { body: CreateAdminRequest, response: CreatedAdminResponse },
-      apiDocs: { successStatus: 201, summary: 'Invite an admin (activation link sent by email; also returned outside production)', errors: [400, 401, 403, 409] },
+      apiDocs: { successStatus: 201, summary: 'Invite an admin (activation link sent by email and returned to the super admin)', errors: [400, 401, 403, 409] },
     },
   }, async (req, reply) => {
-    return reply.code(201).send(await service.create(req.body as CreateAdminInput));
+    return reply.code(201).send(await service.create(req.adminId, req.body as CreateAdminInput));
   });
 
   app.get('/admin/admins/:id', {

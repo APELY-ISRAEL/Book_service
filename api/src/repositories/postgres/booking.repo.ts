@@ -1,5 +1,6 @@
 import { and, asc, count, countDistinct, desc, eq, getTableColumns, gt, gte, ilike, inArray, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
-import type { AgendaBookingRow, AgendaFilter, BookingEntity, BookingRepoQuery, BookingStats, BookingStatus, IBookingRepo, NewBooking, PaginatedResult, ShopClientRow, UpdateOf } from '../interfaces.js';
+import type { AdminBookingRow, AgendaBookingRow, AgendaFilter, BookingEntity, BookingRepoQuery, BookingStats, BookingStatus, IBookingRepo, NewBooking, PaginatedResult, ShopClientRow, UpdateOf } from '../interfaces.js';
+import type { AdminBookingListQueryInput } from '../../contracts/v1/admin/admin.management.js';
 import type { ShopClientListQueryInput } from '../../contracts/v1/proprietaire/proprietaire.requests.js';
 import type { Database } from '../../db/index.js';
 import { bookings, services, shops, staffMembers, users } from '../../db/schema.js';
@@ -221,6 +222,44 @@ export class PgBookingRepo implements IBookingRepo {
       ))
       .orderBy(asc(bookings.startAt));
     return rows.map(toAgendaRow);
+  }
+
+  async findAllForAdmin(query: AdminBookingListQueryInput): Promise<PaginatedResult<AdminBookingRow>> {
+    const conditions: (SQL | undefined)[] = [];
+    if (query.status) conditions.push(eq(bookings.status, query.status));
+    if (query.search) {
+      const search = `%${query.search}%`;
+      conditions.push(or(ilike(users.firstName, search), ilike(users.lastName, search), ilike(users.email, search), ilike(shops.name, search)));
+    }
+    const whereClause = and(...conditions);
+
+    const countResult = await this.db
+      .select({ value: count() })
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(shops, eq(services.shopId, shops.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(whereClause);
+
+    const rows = await this.db
+      .select({
+        id: bookings.id,
+        clientName: sql<string>`${users.firstName} || ' ' || ${users.lastName}`,
+        shopName: shops.name,
+        serviceName: services.name,
+        startAt: bookings.startAt,
+        status: bookings.status,
+      })
+      .from(bookings)
+      .innerJoin(services, eq(bookings.serviceId, services.id))
+      .innerJoin(shops, eq(services.shopId, shops.id))
+      .innerJoin(users, eq(bookings.customerId, users.id))
+      .where(whereClause)
+      .orderBy(desc(bookings.startAt))
+      .limit(query.limit)
+      .offset(offsetOf(query.page, query.limit));
+
+    return { data: rows, total: countOf(countResult), page: query.page, limit: query.limit };
   }
 
   async findUpcoming(shopIds: string[], limit: number): Promise<AgendaBookingRow[]> {

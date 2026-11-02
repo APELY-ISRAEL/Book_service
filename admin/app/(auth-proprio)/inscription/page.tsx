@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { AuthLayout } from "@/components/auth/auth-layout";
-import { SignupForm } from "@/components/auth/signup-form";
+import { SignupForm } from "@/components/proprietaire/signup-form";
 
 export default function InscriptionPage() {
   return (
-    <AuthLayout
+    <AuthLayout wide
       space="Espace professionnel"
       title="Créer mon compte"
       description="Inscrivez-vous pour gérer vos établissements."

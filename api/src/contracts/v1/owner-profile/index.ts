@@ -1,10 +1,12 @@
 export {
   UpdateOwnerProfileRequest,
   UpdateOnboardingStepRequest,
+  DeactivateAccountRequest,
 } from './owner-profile.requests.js';
 export type {
   UpdateOwnerProfileInput,
   UpdateOnboardingStepInput,
+  DeactivateAccountInput,
 } from './owner-profile.requests.js';
 
 export {

@@ -98,13 +98,32 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+/**
+ * Pages stay mounted hidden after a navigation, so an id can exist several times in the document and
+ * the browser would send the label's click to the first one, in a hidden page. Target the field's own control.
+ */
+function focusOwnControl(event: React.MouseEvent<HTMLLabelElement>) {
+  const id = event.currentTarget.htmlFor
+  if (!id) return
+  const control = event.currentTarget.closest("[data-slot=field]")?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)
+  if (!control || control === document.getElementById(id)) return
+  event.preventDefault()
+  if (control.matches("input:not([type=checkbox]), textarea")) control.focus()
+  else control.click()
+}
+
 function FieldLabel({
   className,
+  onClick,
   ...props
 }: React.ComponentProps<typeof Label>) {
   return (
     <Label
       data-slot="field-label"
+      onClick={(event) => {
+        onClick?.(event)
+        focusOwnControl(event)
+      }}
       className={cn(
         "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-2.5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",

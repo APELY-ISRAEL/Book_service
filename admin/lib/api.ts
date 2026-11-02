@@ -1,8 +1,11 @@
-/** Client of the API for the owner space. The session lasts as long as its access token (24 h). */
+import type { Admin } from "@/types/admin";
+
+/** Client of the API. Owners and admins have separate accounts, so each space keeps its own session (24 h). */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 const API_VERSION = "v1";
 const SESSION_KEY = "owner-session";
+const ADMIN_SESSION_KEY = "admin-session";
 
 export interface SessionUser {
   id: string;
@@ -18,13 +21,23 @@ export interface Session {
   user: SessionUser;
 }
 
-export function getSession(): Session | null {
+/** `AdminAuthResponse` on the API. */
+export interface AdminSession {
+  token: string;
+  admin: Admin;
+}
+
+function readSession<T>(key: string): T | null {
   try {
-    const stored = localStorage.getItem(SESSION_KEY);
-    return stored ? (JSON.parse(stored) as Session) : null;
+    const stored = localStorage.getItem(key);
+    return stored ? (JSON.parse(stored) as T) : null;
   } catch {
     return null;
   }
+}
+
+export function getSession() {
+  return readSession<Session>(SESSION_KEY);
 }
 
 export function saveSession(session: Session) {
@@ -33,6 +46,23 @@ export function saveSession(session: Session) {
 
 export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
+}
+
+export function getAdminSession() {
+  return readSession<AdminSession>(ADMIN_SESSION_KEY);
+}
+
+export function saveAdminSession(session: AdminSession) {
+  localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearAdminSession() {
+  localStorage.removeItem(ADMIN_SESSION_KEY);
+}
+
+/** Full reload: pages stay mounted in the background, and the next account must not see their state. */
+export function leaveTo(path: string) {
+  window.location.assign(path);
 }
 
 export class ApiError extends Error {
@@ -46,21 +76,23 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   query?: Record<string, string>;
+  /** A 401 means a wrong password or code here, not an expired session. */
+  checksCredentials?: boolean;
 }
 
-export async function api<T = void>(path: string, { method = "GET", body, query }: RequestOptions = {}): Promise<T> {
+async function request<T>(path: string, options: RequestOptions, token: string | undefined, onExpired: () => void): Promise<T> {
+  const { method = "GET", body, query, checksCredentials } = options;
   const params = new URLSearchParams({ "api-version": API_VERSION, ...query });
-  const session = getSession();
 
   const response = await fetch(`${API_URL}${path}?${params}`, {
     method,
     headers: {
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -69,15 +101,26 @@ export async function api<T = void>(path: string, { method = "GET", body, query 
   const data = await response.json().catch(() => null);
   if (response.ok) return data as T;
 
-  // Session expired: back to the login page.
-  if (response.status === 401 && session) {
-    clearSession();
-    // Outside React here: no router, and a full reload drops the state of the expired session.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/connexion");
-  }
+  // Session expired, or account deactivated: back to the login page.
+  if (response.status === 401 && token && !checksCredentials) onExpired();
   const fields = (data?.details ?? []).map((detail: { path: string }) => detail.path);
   throw new ApiError(response.status, data?.error ?? "Request failed", fields);
+}
+
+/** Calls the API as the signed-in owner. */
+export function api<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
+  return request<T>(path, options, getSession()?.accessToken, () => {
+    clearSession();
+    leaveTo("/connexion");
+  });
+}
+
+/** Calls the API as the signed-in admin. */
+export function adminApi<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
+  return request<T>(path, options, getAdminSession()?.token, () => {
+    clearAdminSession();
+    leaveTo("/login");
+  });
 }
 
 /** French message of a failed call. `byStatus` gives the meaning of a status for this call. */
