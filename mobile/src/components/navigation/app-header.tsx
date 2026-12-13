@@ -1,38 +1,46 @@
 import { router, useNavigation } from 'expo-router';
 import { DrawerActions } from 'expo-router/react-navigation';
-import { Bell, Menu } from 'lucide-react-native';
+import { Bell, ChevronLeft, Menu } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Sizes } from '@/constants/layout';
-// API — import { useAuth } from '@/hooks/use-auth';
-import { CURRENT_USER } from '@/mocks/user';
-import { NOTIFICATIONS } from '@/mocks/notifications';
+import { useAuth } from '@/hooks/use-auth';
+import { useNotifications } from '@/providers/notifications-provider';
 
-export function AppHeader({ title }: { title: string }) {
+interface AppHeaderProps {
+  title: string;
+  /** Sub-page: a back arrow replaces the menu button. */
+  showBack?: boolean;
+}
+
+export function AppHeader({ title, showBack = false }: AppHeaderProps) {
   const navigation = useNavigation();
-  // API — const { user } = useAuth();
-  const user = CURRENT_USER;
-  const hasUnread = NOTIFICATIONS.some((n) => !n.isRead);
+  const { user } = useAuth();
+  const { unreadCount } = useNotifications();
 
   // The drawer is a parent navigator: the action bubbles up to it.
   const openMenu = () => navigation.dispatch(DrawerActions.openDrawer());
 
   return (
     <View style={styles.header}>
-      <IconButton icon={Menu} accessibilityLabel="Ouvrir le menu" onPress={openMenu} />
+      {showBack ? (
+        <IconButton icon={ChevronLeft} accessibilityLabel="Retour" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/settings'))} />
+      ) : (
+        <IconButton icon={Menu} accessibilityLabel="Ouvrir le menu" onPress={openMenu} />
+      )}
       <AppText variant="display" accessibilityRole="header" numberOfLines={1} style={styles.title}>
         {title}
       </AppText>
       <IconButton
         icon={Bell}
-        accessibilityLabel={hasUnread ? 'Rappels, nouvelles notifications' : 'Rappels'}
-        badge={hasUnread}
-        onPress={() => router.navigate('/client/reminders')}
+        accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} non lue${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
+        badgeCount={unreadCount}
+        onPress={() => router.navigate('/settings/notifications')}
       />
-      <Avatar firstName={user.firstName} lastName={user.lastName} onPress={openMenu} />
+      {user && <Avatar firstName={user.firstName} lastName={user.lastName} uri={user.avatarUrl} onPress={openMenu} />}
     </View>
   );
 }

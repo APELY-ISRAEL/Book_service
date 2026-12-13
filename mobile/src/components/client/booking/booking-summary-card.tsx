@@ -11,7 +11,7 @@ import { Radius } from '@/constants/layout';
 import type { ServiceOffer } from '@/types/catalog';
 import { formatDuration, formatPrice } from '@/utils/format';
 
-export function BookingSummaryCard({ offer: { service, shop, rating, category, isVerified } }: { offer: ServiceOffer }) {
+export function BookingSummaryCard({ offer: { service, shop, rating, category } }: { offer: ServiceOffer }) {
   return (
     <Card>
       <View style={styles.row}>
@@ -19,7 +19,7 @@ export function BookingSummaryCard({ offer: { service, shop, rating, category, i
         <View style={styles.info}>
           <View style={styles.badges}>
             <RatingTag rating={rating} />
-            {isVerified && (
+            {shop.isVerified && (
               <View style={styles.verified}>
                 <BadgeCheck size={14} color={AppColors.primary} />
                 <AppText variant="caption" color="primary">

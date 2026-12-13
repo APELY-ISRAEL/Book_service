@@ -1,14 +1,19 @@
 import { z } from 'zod';
 
-import { emailField, nameField, phoneSchema, strongPasswordField } from './fields';
+import { nameField, phoneSchema, strongPasswordField } from './fields';
 
+/** Same rules as `PATCH /me` (the email can't be changed there). */
 export const profileSchema = z
   .object({
     firstName: nameField('Prénom'),
     lastName: nameField('Nom'),
-    email: emailField,
     phoneCountry: z.string(),
     phone: z.string(),
+    city: z
+      .string()
+      .trim()
+      .max(100, 'Ville : 100 caractères maximum.')
+      .refine((v) => v === '' || v.length >= 2, 'Ville : 2 caractères minimum.'),
   })
   .superRefine(phoneSchema);
 

@@ -40,23 +40,18 @@ export function SlotGrid({ slots, value, onChange }: SlotGridProps) {
             <View style={styles.grid}>
               {periodSlots.map((slot) => {
                 const selected = slot.startAt === value;
-                const full = !!slot.isFull;
                 return (
                   <Pressable
                     key={slot.startAt}
                     accessibilityRole="button"
-                    accessibilityState={{ selected, disabled: full }}
-                    disabled={full}
+                    accessibilityState={{ selected }}
                     onPress={() => onChange(slot.startAt)}
-                    style={[styles.slot, selected && styles.selected, full && styles.full]}>
-                    <AppText
-                      variant="bodyStrong"
-                      color={selected ? 'textOnPrimary' : full ? 'placeholder' : 'text'}
-                      style={full && styles.struck}>
+                    style={[styles.slot, selected && styles.selected]}>
+                    <AppText variant="bodyStrong" color={selected ? 'textOnPrimary' : 'text'}>
                       {formatTime(new Date(slot.startAt))}
                     </AppText>
-                    <AppText variant="caption" color={selected ? 'accent' : full ? 'placeholder' : 'textMuted'}>
-                      {full ? 'Complet' : selected ? 'Sélection' : 'Dispo'}
+                    <AppText variant="caption" color={selected ? 'accent' : 'textMuted'}>
+                      {selected ? 'Sélection' : 'Dispo'}
                     </AppText>
                   </Pressable>
                 );
@@ -104,12 +99,5 @@ const styles = StyleSheet.create({
   selected: {
     backgroundColor: AppColors.primary,
     borderColor: AppColors.primary,
-  },
-  full: {
-    borderStyle: 'dashed',
-    backgroundColor: AppColors.background,
-  },
-  struck: {
-    textDecorationLine: 'line-through',
   },
 });

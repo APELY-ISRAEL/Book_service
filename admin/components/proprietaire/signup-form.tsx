@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { isValidPhone, PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
+import { SocialLogin } from "@/components/auth/social-login";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
@@ -98,6 +99,7 @@ export function SignupForm() {
         <Button type="submit" size="lg" disabled={loading}>
           {loading ? "Création…" : "Créer mon compte"}
         </Button>
+        <SocialLogin />
       </FieldGroup>
     </form>
   );

@@ -4,25 +4,25 @@
  */
 
 export const Palette = {
-  // Greens
-  primary: '#1A7365',
-  primaryDark: '#0F4F45',
-  primarySoft: '#E3F1EE',
-  primaryRing: '#CFE6E1',
-  mint: '#7FE0C8',
+  // Bleu nuit
+  primary: '#2B4C7E',
+  primaryDark: '#1C3458',
+  primarySoft: '#E6EDF7',
+  primaryRing: '#CBD8EC',
+  sky: '#9CC3F5',
 
   // Neutrals
-  ink: '#12302B',
-  inkMuted: '#4E665F',
-  placeholder: '#5F746E',
-  background: '#F4F7F6',
+  ink: '#142033',
+  inkMuted: '#4E5D73',
+  placeholder: '#5F6D82',
+  background: '#F4F6FA',
   surface: '#FFFFFF',
-  disabled: '#E6ECEA',
+  disabled: '#E6EAF0',
 
   // Borders
-  border: '#C3D1CC',
-  borderStrong: '#7E948D',
-  divider: '#D3DFDB',
+  border: '#C5CFDC',
+  borderStrong: '#7E8BA0',
+  divider: '#D5DDE8',
 
   // Feedback
   danger: '#B42318',
@@ -31,7 +31,7 @@ export const Palette = {
   amberSoft: '#FEF0C7',
 
   white: '#FFFFFF',
-  shadow: '#051E1A',
+  shadow: '#0A1424',
 } as const;
 
 /** Semantic aliases used by the UI components. */
@@ -55,7 +55,7 @@ export const AppColors = {
 
   primary: Palette.primary,
   primaryDark: Palette.primaryDark,
-  accent: Palette.mint,
+  accent: Palette.sky,
 
   error: Palette.danger,
   errorSoft: Palette.dangerSoft,
@@ -63,19 +63,19 @@ export const AppColors = {
   warningSoft: Palette.amberSoft,
   shadow: Palette.shadow,
 
-  // Translucent layers on the dark green surfaces
+  // Translucent layers on the dark blue surfaces
   onDarkSubtle: 'rgba(255, 255, 255, 0.12)',
   onDarkBadge: 'rgba(255, 255, 255, 0.14)',
   onDarkTrack: 'rgba(255, 255, 255, 0.18)',
-  backdrop: 'rgba(5, 30, 26, 0.4)',
+  backdrop: 'rgba(10, 20, 36, 0.4)',
 } as const;
 
 /** Drop shadows (CSS `boxShadow` syntax). */
 export const Shadows = {
-  card: '0 4px 14px rgba(5, 30, 26, 0.06)',
-  tabBar: '0 -6px 20px rgba(5, 30, 26, 0.08)',
-  floating: '0 10px 24px rgba(5, 30, 26, 0.28)',
-  logo: '0 18px 40px rgba(5, 30, 26, 0.45)',
+  card: '0 4px 14px rgba(10, 20, 36, 0.06)',
+  tabBar: '0 -6px 20px rgba(10, 20, 36, 0.08)',
+  floating: '0 10px 24px rgba(10, 20, 36, 0.28)',
+  logo: '0 18px 40px rgba(10, 20, 36, 0.45)',
 } as const;
 
 export type AppColor = keyof typeof AppColors;

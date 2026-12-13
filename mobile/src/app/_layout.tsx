@@ -5,15 +5,15 @@ import { useEffect } from 'react';
 
 import { FontAssets } from '@/constants/typography';
 import { AppProviders } from '@/providers/app-providers';
-// API — import { useAuth } from '@/hooks/use-auth';
-// API — import { AuthProvider } from '@/providers/auth-provider';
+import { useAuth } from '@/hooks/use-auth';
+import { AuthProvider } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  // API — keep the native splash until the stored session is known (no login screen flash).
-  // const { isRestoring } = useAuth();
-  // if (isRestoring) return null;
+  // Keep the native splash until the stored session is known (no login screen flash).
+  const { isRestoring } = useAuth();
+  if (isRestoring) return null;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -29,7 +29,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FontAssets);
   const ready = fontsLoaded || !!fontError;
 
-  // The native splash (same green as the intro) stays until the fonts are ready.
+  // The native splash (same blue as the intro) stays until the fonts are ready.
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
@@ -38,9 +38,9 @@ export default function RootLayout() {
 
   return (
     <AppProviders>
-      {/* API — <AuthProvider> */}
-      <RootNavigator />
-      {/* API — </AuthProvider> */}
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </AppProviders>
   );
 }

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SocialLogin } from "@/components/auth/social-login";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, errorMessage, saveSession, type Session } from "@/lib/api";
@@ -69,6 +70,7 @@ export function OwnerLoginForm() {
         <Button type="submit" size="lg" disabled={loading}>
           {loading ? "Connexion…" : "Se connecter"}
         </Button>
+        <SocialLogin />
       </FieldGroup>
     </form>
   );

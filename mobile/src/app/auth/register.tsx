@@ -1,26 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { Mail } from 'lucide-react-native';
-// API — import { useState } from 'react';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { AuthHeader } from '@/components/auth/auth-header';
 import { AuthSwitchLink } from '@/components/auth/auth-switch-link';
 import { PasswordStrength } from '@/components/auth/password-strength';
+import { SocialLogin } from '@/components/auth/social-login';
 import { TermsCheckbox } from '@/components/auth/terms-checkbox';
-import { FormBody, FormFooter, FormRow } from '@/components/form/form-layout';
+import { FormBanner, FormBody, FormFooter, FormRow } from '@/components/form/form-layout';
 import { FormPasswordField } from '@/components/form/form-password-field';
 import { FormPhoneField } from '@/components/form/form-phone-field';
 import { FormTextField } from '@/components/form/form-text-field';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-// API — import { authService } from '@/services/auth.service';
-// API — import { getErrorMessage } from '@/utils/api-error-message';
-// API — import { toE164 } from '@/utils/phone';
+import { useAuth } from '@/hooks/use-auth';
+import { authService } from '@/services/auth.service';
+import { getErrorMessage } from '@/utils/api-error-message';
+import { toE164 } from '@/utils/phone';
 import { registerSchema, type RegisterForm } from '@/validation/auth.schemas';
 
 export default function RegisterScreen() {
-  // API — const [serverError, setServerError] = useState<string | null>(null);
+  const { markOnboarded } = useAuth();
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const { control, handleSubmit, formState } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -39,22 +42,22 @@ export default function RegisterScreen() {
   const password = useWatch({ control, name: 'password' });
 
   const onSubmit = handleSubmit(async (values) => {
-    // API —
-    // setServerError(null);
-    // try {
-    //   await authService.signup({
-    //     role: 'CLIENT', // the mobile app is for clients only, owners use the web app
-    //     firstName: values.firstName,
-    //     lastName: values.lastName,
-    //     email: values.email,
-    //     phone: toE164(values.phone, values.phoneCountry),
-    //     password: values.password,
-    //   });
-    //   router.push({ pathname: '/auth/otp', params: { email: values.email } });
-    // } catch (error) {
-    //   setServerError(getErrorMessage(error));
-    // }
-    router.push({ pathname: '/auth/otp', params: { email: values.email } });
+    setServerError(null);
+    try {
+      await authService.signup({
+        role: 'CLIENT', // the mobile app is for clients only, owners use the web app
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        phone: toE164(values.phone, values.phoneCountry),
+        password: values.password,
+      });
+      // From now on the app opens on the login screen instead of the welcome one.
+      await markOnboarded();
+      router.push({ pathname: '/auth/otp', params: { email: values.email } });
+    } catch (error) {
+      setServerError(getErrorMessage(error));
+    }
   });
 
   return (
@@ -66,11 +69,11 @@ export default function RegisterScreen() {
         backLabel="Retour à l'accueil"
       />
 
-      {/* API — {serverError && (
+      {serverError && (
         <FormBanner tone="error">
           {serverError}
         </FormBanner>
-      )} */}
+      )}
 
       <FormBody>
         <FormRow>
@@ -136,6 +139,7 @@ export default function RegisterScreen() {
 
       <FormFooter>
         <Button title="Créer mon compte" loading={formState.isSubmitting} onPress={() => onSubmit()} />
+        <SocialLogin />
         <AuthSwitchLink question="Déjà un compte ?" action="Se connecter" href="/auth/login" />
       </FormFooter>
     </Screen>

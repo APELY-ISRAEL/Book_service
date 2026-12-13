@@ -13,6 +13,8 @@ export interface UserProfile {
   role: RoleName;
   isActive: boolean;
   avatarUrl?: string | null;
+  /** City shown in « Autour de vous ». */
+  city: string | null;
   createdAt: string;
 }
 
@@ -45,4 +47,26 @@ export interface ResetPasswordPayload {
 
 export interface MessageResponse {
   message: string;
+}
+
+/** `PATCH /me` — email and role can't be changed. */
+export interface UpdateProfilePayload {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  city?: string;
+}
+
+/** `PATCH /me/password` */
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/** `{ data, total, page, limit }` of the list routes. */
+export interface Paginated<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
 }

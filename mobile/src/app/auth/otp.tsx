@@ -12,8 +12,8 @@ import { FormBanner, FormFooter } from '@/components/form/form-layout';
 import { Button } from '@/components/ui/button';
 import { OtpInput } from '@/components/ui/otp-input';
 import { Screen } from '@/components/ui/screen';
-// API — import { authService } from '@/services/auth.service';
-// API — import { getErrorMessage } from '@/utils/api-error-message';
+import { authService } from '@/services/auth.service';
+import { getErrorMessage } from '@/utils/api-error-message';
 import { otpSchema, type OtpForm } from '@/validation/auth.schemas';
 
 /**
@@ -24,7 +24,7 @@ import { otpSchema, type OtpForm } from '@/validation/auth.schemas';
 export default function OtpScreen() {
   const { email = '', purpose = 'register' } = useLocalSearchParams<{ email: string; purpose?: 'register' | 'reset' }>();
   const isReset = purpose === 'reset';
-  // API — const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
 
   const { control, handleSubmit, formState } = useForm<OtpForm>({
@@ -38,27 +38,23 @@ export default function OtpScreen() {
       router.push({ pathname: '/auth/reset-password', params: { email, code } });
       return;
     }
-    // API —
-    // setServerError(null);
-    // try {
-    //   await authService.activateAccount(email, code);
-    //   router.replace({ pathname: '/auth/login', params: { email, notice: 'activated' } });
-    // } catch (error) {
-    //   setServerError(getErrorMessage(error));
-    // }
-    router.replace({ pathname: '/auth/login', params: { email, notice: 'activated' } });
+    setServerError(null);
+    try {
+      await authService.activateAccount(email, code);
+      router.replace({ pathname: '/auth/login', params: { email, notice: 'activated' } });
+    } catch (error) {
+      setServerError(getErrorMessage(error));
+    }
   });
 
   const resend = async () => {
-    // API —
-    // setServerError(null);
-    // try {
-    //   await authService.resendOtp(email, isReset ? 'forgot_password' : 'register');
-    //   setResent(true);
-    // } catch (error) {
-    //   setServerError(getErrorMessage(error));
-    // }
-    setResent(true);
+    setServerError(null);
+    try {
+      await authService.resendOtp(email, isReset ? 'forgot_password' : 'register');
+      setResent(true);
+    } catch (error) {
+      setServerError(getErrorMessage(error));
+    }
   };
 
   return (
@@ -73,11 +69,11 @@ export default function OtpScreen() {
 
       <OtpRecipient email={email} />
 
-      {/* API — {serverError && (
+      {serverError && (
         <FormBanner tone="error">
           {serverError}
         </FormBanner>
-      )} */}
+      )}
       {resent && <FormBanner>Un nouveau code vient de vous être envoyé.</FormBanner>}
 
       <Controller

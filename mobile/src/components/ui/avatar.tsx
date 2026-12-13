@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppColors } from '@/constants/colors';
@@ -7,14 +8,17 @@ import { AppText } from './app-text';
 interface AvatarProps {
   firstName: string;
   lastName: string;
+  /** Signed URL of the profile picture (`avatarUrl`); initials without it. */
+  uri?: string | null;
   onPress?: () => void;
   size?: number;
 }
 
-/** Initials until the API serves the avatar image. */
-export function Avatar({ firstName, lastName, onPress, size = 40 }: AvatarProps) {
+export function Avatar({ firstName, lastName, uri, onPress, size = 40 }: AvatarProps) {
   const frame = [styles.avatar, { width: size, height: size, borderRadius: size / 2 }];
-  const initials = (
+  const initials = uri ? (
+    <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+  ) : (
     <AppText variant={size > 48 ? 'title' : 'label'} color="primary">
       {firstName[0]}
       {lastName[0]}
@@ -44,6 +48,7 @@ export function Avatar({ firstName, lastName, onPress, size = 40 }: AvatarProps)
 
 const styles = StyleSheet.create({
   avatar: {
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: AppColors.surfaceSelected,

@@ -14,9 +14,11 @@ interface BookingConfirmBarProps {
   price: number;
   loading: boolean;
   onConfirm: () => void;
+  /** Moving an existing booking instead of creating one. */
+  isReschedule?: boolean;
 }
 
-export function BookingConfirmBar({ startAt, staffName, price, loading, onConfirm }: BookingConfirmBarProps) {
+export function BookingConfirmBar({ startAt, staffName, price, loading, onConfirm, isReschedule = false }: BookingConfirmBarProps) {
   const date = startAt ? new Date(startAt) : null;
 
   return (
@@ -44,7 +46,7 @@ export function BookingConfirmBar({ startAt, staffName, price, loading, onConfir
       </View>
 
       <Button
-        title={`Confirmer la réservation (${formatPrice(price)})`}
+        title={isReschedule ? 'Déplacer le rendez-vous' : `Confirmer la réservation (${formatPrice(price)})`}
         iconLeft={CircleCheck}
         disabled={!date}
         loading={loading}

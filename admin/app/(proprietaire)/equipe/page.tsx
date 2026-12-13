@@ -23,7 +23,7 @@ const ROLE_LABELS: Record<ApiStaffMember["role"], string> = {
 };
 
 /** Identity colors of the agenda, assigned in turn. */
-const COLORS = ["#0B8A78", "#D97706", "#2563EB", "#DB2777", "#7C3AED", "#65A30D"];
+const COLORS = ["#2B4C7E", "#D97706", "#0891B2", "#DB2777", "#7C3AED", "#475569"];
 
 type AssignableRole = "staff" | "manager";
 

@@ -90,6 +90,14 @@ export const ActivateAdminRequest = z.object({
   password: strongPassword,
 }).strict();
 
+// ── Check Link Request ──
+// Lets the activation / reset page tell up front whether its link is still usable.
+
+export const CheckAdminLinkRequest = z.object({
+  token: z.string().min(1, 'Token is required'),
+  purpose: z.enum(['activation', 'password_reset']),
+}).strict();
+
 // ── Forgot Password Request ──
 
 export const ForgotAdminPasswordRequest = z.object({
@@ -133,6 +141,7 @@ export type EnableAdminTwoFactorInput = z.infer<typeof EnableAdminTwoFactorReque
 export type DisableAdminTwoFactorInput = z.infer<typeof DisableAdminTwoFactorRequest>;
 export type ChangeAdminPasswordInput = z.infer<typeof ChangeAdminPasswordRequest>;
 export type ActivateAdminInput = z.infer<typeof ActivateAdminRequest>;
+export type CheckAdminLinkInput = z.infer<typeof CheckAdminLinkRequest>;
 export type ForgotAdminPasswordInput = z.infer<typeof ForgotAdminPasswordRequest>;
 export type ResetAdminPasswordInput = z.infer<typeof ResetAdminPasswordRequest>;
 export type AdminIdParamInput = z.infer<typeof AdminIdParam>;

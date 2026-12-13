@@ -1,6 +1,6 @@
 import { router, usePathname, type Href } from 'expo-router';
 import type { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Compass, LogOut, Settings, UserRound, type LucideIcon } from 'lucide-react-native';
+import { Bell, Compass, LogOut, Settings, UserRound, type LucideIcon } from 'lucide-react-native';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,10 +8,10 @@ import { AppText } from '@/components/ui/app-text';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { APP_NAME } from '@/constants/app';
 import { AppColors } from '@/constants/colors';
-// API — import { useAuth } from '@/hooks/use-auth';
-import { getUpcomingAppointments } from '@/mocks/bookings';
-import { CURRENT_USER } from '@/mocks/user';
-import { NOTIFICATIONS } from '@/mocks/notifications';
+import { useApiQuery } from '@/hooks/use-api-query';
+import { useAuth } from '@/hooks/use-auth';
+import { bookingService, isUpcoming, toAppointments } from '@/services/booking.service';
+import { useNotifications } from '@/providers/notifications-provider';
 
 import { DrawerLink } from './drawer-link';
 import { DrawerNextAppointment } from './drawer-next-appointment';
@@ -21,7 +21,7 @@ interface MenuItem {
   label: string;
   icon: LucideIcon;
   href: Href;
-  /** Also active on the sub-pages (`/settings/password`…). */
+  /** Also active on the sub-pages. */
   matchPrefix?: string;
 }
 
@@ -31,7 +31,8 @@ const SECTIONS: { title: string; items: MenuItem[] }[] = [
     title: 'Mon compte',
     items: [
       { label: 'Mon profil', icon: UserRound, href: '/profile' },
-      { label: 'Paramètres', icon: Settings, href: '/settings', matchPrefix: '/settings' },
+      { label: 'Notifications', icon: Bell, href: '/settings/notifications' },
+      { label: 'Paramètres', icon: Settings, href: '/settings' },
     ],
   },
   {
@@ -42,21 +43,40 @@ const SECTIONS: { title: string; items: MenuItem[] }[] = [
 
 export function AppDrawerContent({ navigation }: DrawerContentComponentProps) {
   const pathname = usePathname();
-  // API — const { user, signOut } = useAuth();
-  const user = CURRENT_USER;
-  const upcoming = getUpcomingAppointments();
-  const unreadCount = NOTIFICATIONS.filter((n) => !n.isRead).length;
+  const { user: authUser, signOut } = useAuth();
+  const { unreadCount } = useNotifications();
+  // The (app) layout only renders for a signed-in user.
+  const user = authUser ?? { firstName: '', lastName: '', email: null };
+
+  // Refreshed on each page change, so the counters follow what the user just did.
+  const summary = useApiQuery(
+    async () => {
+      const { data } = await bookingService.listMine({ from: new Date().toISOString() });
+      const upcoming = data
+        .filter((booking) => isUpcoming({ booking }))
+        .sort((a, b) => a.startAt.localeCompare(b.startAt));
+      const [next] = await toAppointments(upcoming.slice(0, 1));
+      return { upcomingCount: upcoming.length, next: next ?? null };
+    },
+    [pathname],
+  );
 
   const go = (href: Href) => {
     navigation.closeDrawer();
     router.navigate(href);
   };
 
-  const signOut = () =>
+  const confirmSignOut = () =>
     Alert.alert('Se déconnecter ?', `Connecté en tant que ${user.firstName} ${user.lastName}.`, [
       { text: 'Annuler', style: 'cancel' },
-      // API — onPress: async () => { await signOut(); router.replace('/auth/welcome'); }
-      { text: 'Se déconnecter', style: 'destructive', onPress: () => router.replace('/auth/welcome') },
+      {
+        text: 'Se déconnecter',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          router.replace('/auth/login');
+        },
+      },
     ]);
 
   return (
@@ -70,13 +90,16 @@ export function AppDrawerContent({ navigation }: DrawerContentComponentProps) {
         <DrawerProfile
           firstName={user.firstName}
           lastName={user.lastName}
-          email={user.email}
-          upcomingCount={upcoming.length}
+          email={user.email ?? ''}
+          avatarUrl={authUser?.avatarUrl}
+          upcomingCount={summary.data?.upcomingCount ?? 0}
           unreadCount={unreadCount}
           onPressProfile={() => go('/profile')}
         />
 
-        {upcoming[0] && <DrawerNextAppointment appointment={upcoming[0]} onPress={() => go('/client/appointments')} />}
+        {summary.data?.next && (
+          <DrawerNextAppointment appointment={summary.data.next} onPress={() => go('/client/appointments')} />
+        )}
 
         {SECTIONS.map((section) => (
           <View key={section.title} style={styles.section}>
@@ -97,7 +120,7 @@ export function AppDrawerContent({ navigation }: DrawerContentComponentProps) {
       </ScrollView>
 
       <View style={styles.footer}>
-        <DrawerLink label="Se déconnecter" icon={LogOut} danger onPress={signOut} />
+        <DrawerLink label="Se déconnecter" icon={LogOut} danger onPress={confirmSignOut} />
       </View>
     </SafeAreaView>
   );

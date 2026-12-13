@@ -14,21 +14,28 @@ import { formatRelative } from '@/utils/format';
 interface NotificationPreviewProps {
   notification: AppNotification;
   confirmed: boolean;
+  /** Only an accepted booking can be confirmed. */
+  canConfirm?: boolean;
+  confirming?: boolean;
   onConfirm: () => void;
   onReschedule: () => void;
 }
 
 /** What the reminder looks like on the phone, with its quick actions. */
-export function NotificationPreview({ notification, confirmed, onConfirm, onReschedule }: NotificationPreviewProps) {
+export function NotificationPreview({
+  notification,
+  confirmed,
+  canConfirm = true,
+  confirming = false,
+  onConfirm,
+  onReschedule,
+}: NotificationPreviewProps) {
   return (
     <View style={styles.container}>
       <View style={styles.label}>
         <Smartphone size={16} color={AppColors.textMuted} />
         <AppText variant="small" color="textMuted" style={styles.flex}>
-          Aperçu de la notification reçue
-        </AppText>
-        <AppText variant="caption" color="link">
-          Simulation
+          Dernier rappel reçu
         </AppText>
       </View>
 
@@ -50,7 +57,15 @@ export function NotificationPreview({ notification, confirmed, onConfirm, onResc
           <Tag icon={CircleCheck} tone="primary" label="Présence confirmée" />
         ) : (
           <>
-            <Button size="medium" title="Confirmer ma présence" iconLeft={CircleCheck} onPress={onConfirm} />
+            {canConfirm && (
+              <Button
+                size="medium"
+                title="Confirmer ma présence"
+                iconLeft={CircleCheck}
+                loading={confirming}
+                onPress={onConfirm}
+              />
+            )}
             <Button
               variant="soft"
               size="medium"

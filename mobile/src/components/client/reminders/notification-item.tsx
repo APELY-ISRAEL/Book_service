@@ -1,28 +1,52 @@
-import { Bell, CalendarCheck } from 'lucide-react-native';
+import {
+  AlarmClock,
+  Bell,
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX,
+  Hourglass,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppColors } from '@/constants/colors';
-import type { AppNotification } from '@/types/notification';
+import type { AppNotification, NotificationType } from '@/types/notification';
 import { formatRelative } from '@/utils/format';
+
+const TYPE_ICONS: Partial<Record<NotificationType, LucideIcon>> = {
+  booking_created: CalendarPlus,
+  booking_confirmed: CalendarCheck,
+  booking_rejected: CalendarX,
+  booking_cancelled: CalendarX,
+  booking_reminder: AlarmClock,
+  slot_released: Hourglass,
+};
 
 interface NotificationItemProps {
   notification: AppNotification;
   onPress: () => void;
+  /** E.g. delete, after a confirmation. */
+  onLongPress?: () => void;
+  /** Full message instead of two lines. */
+  expanded?: boolean;
 }
 
-export function NotificationItem({ notification, onPress }: NotificationItemProps) {
-  const { title, message, isRead, bookingId, createdAt } = notification;
-  const Icon = bookingId ? CalendarCheck : Bell;
+export function NotificationItem({ notification, onPress, onLongPress, expanded = false }: NotificationItemProps) {
+  const { title, message, isRead, bookingId, createdAt, type } = notification;
+  const Icon = TYPE_ICONS[type] ?? (bookingId ? CalendarClock : Bell);
+  const negative = type === 'booking_rejected' || type === 'booking_cancelled';
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${isRead ? '' : 'Non lue. '}${title}. ${message}`}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={[styles.icon, !isRead && styles.iconUnread]}>
-        <Icon size={20} color={isRead ? AppColors.textMuted : AppColors.primary} />
+        <Icon size={20} color={isRead ? AppColors.textMuted : negative ? AppColors.error : AppColors.primary} />
       </View>
 
       <View style={styles.body}>
@@ -34,7 +58,7 @@ export function NotificationItem({ notification, onPress }: NotificationItemProp
             {formatRelative(new Date(createdAt))}
           </AppText>
         </View>
-        <AppText variant="small" color="textMuted" numberOfLines={2}>
+        <AppText variant="small" color="textMuted" numberOfLines={expanded ? undefined : 2}>
           {message}
         </AppText>
       </View>

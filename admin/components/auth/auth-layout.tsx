@@ -13,11 +13,12 @@ interface AuthLayoutProps {
   children: ReactNode;
 }
 
-/** Green brand panel on the left, form on the right. Used by every auth page. */
+/** Night-blue brand panel on the left, form on the right. Used by every auth page. */
 export function AuthLayout({ space, title, description, footer, wide, children }: AuthLayoutProps) {
   return (
     <main className="grid min-h-svh flex-1 lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-brand-dark p-12 text-white lg:flex">
+      <section className="relative isolate hidden flex-col justify-between overflow-hidden bg-linear-to-br from-brand-dark via-brand-dark to-primary p-12 text-white lg:flex">
+        <div aria-hidden className="pointer-events-none absolute -z-10 -right-24 -bottom-24 size-96 rounded-full bg-chart-4/20 blur-3xl" />
         <div className="flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-white/15">
             <CalendarCheck className="size-5" aria-hidden />

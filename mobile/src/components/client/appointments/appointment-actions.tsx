@@ -1,4 +1,4 @@
-import { CalendarPlus, CalendarSync, CalendarX, QrCode, RotateCcw } from 'lucide-react-native';
+import { CalendarPlus, CalendarSync, CalendarX, QrCode, RotateCcw, Star } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ interface AppointmentActionsProps {
   onReschedule: () => void;
   onCancel: () => void;
   onRebook: () => void;
+  /** Completed booking not rated yet: shows « Noter ». */
+  onReview?: () => void;
 }
 
 export function AppointmentActions({
@@ -23,9 +25,17 @@ export function AppointmentActions({
   onReschedule,
   onCancel,
   onRebook,
+  onReview,
 }: AppointmentActionsProps) {
   if (!upcoming) {
-    return <Button variant="soft" size="medium" title="Réserver à nouveau" iconLeft={RotateCcw} onPress={onRebook} />;
+    const rebook = <Button variant="soft" size="medium" title="Réserver à nouveau" iconLeft={RotateCcw} onPress={onRebook} />;
+    if (!onReview) return rebook;
+    return (
+      <View style={styles.container}>
+        <Button variant="outline" size="medium" title="Noter ce rendez-vous" iconLeft={Star} onPress={onReview} />
+        {rebook}
+      </View>
+    );
   }
 
   return (

@@ -93,8 +93,21 @@ export class AdminService {
 
   async activate(input: ActivateAdminInput): Promise<{ message: string }> {
     const admin = await this.consumeToken(input.token, 'activation');
+    // Already activated (e.g. with another link): no second password through an invitation.
+    if (admin.isActive) throw new AdminError('Invalid or expired link', 400);
     await this.repo.update(admin.id, { passwordHash: await hashPassword(input.password), isActive: true });
+    // Any other activation link sent to this admin is dead from now on.
+    await this.tokenRepo.invalidateAll(admin.id, 'activation');
     return { message: 'Account activated — you can now log in' };
+  }
+
+  /** Throws 400 when the link was already used (account activated), replaced or expired. */
+  async checkLink(rawToken: string, purpose: AdminTokenPurpose): Promise<{ valid: true; email: string }> {
+    const token = await this.tokenRepo.findValidByHash(hashToken(rawToken), purpose);
+    if (!token) throw new AdminError('Invalid or expired link', 400);
+    const admin = await this.requireAdmin(token.adminId);
+    if (purpose === 'activation' && admin.isActive) throw new AdminError('Invalid or expired link', 400);
+    return { valid: true, email: admin.email };
   }
 
   async forgotPassword(email: string): Promise<{ message: string }> {

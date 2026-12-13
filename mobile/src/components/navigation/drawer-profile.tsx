@@ -10,12 +10,21 @@ interface DrawerProfileProps {
   firstName: string;
   lastName: string;
   email: string;
+  avatarUrl?: string | null;
   upcomingCount: number;
   unreadCount: number;
   onPressProfile: () => void;
 }
 
-export function DrawerProfile({ firstName, lastName, email, upcomingCount, unreadCount, onPressProfile }: DrawerProfileProps) {
+export function DrawerProfile({
+  firstName,
+  lastName,
+  email,
+  avatarUrl,
+  upcomingCount,
+  unreadCount,
+  onPressProfile,
+}: DrawerProfileProps) {
   return (
     <View style={styles.container}>
       <Pressable
@@ -23,7 +32,7 @@ export function DrawerProfile({ firstName, lastName, email, upcomingCount, unrea
         accessibilityHint="Modifier votre profil"
         onPress={onPressProfile}
         style={styles.identity}>
-        <Avatar firstName={firstName} lastName={lastName} size={56} />
+        <Avatar firstName={firstName} lastName={lastName} uri={avatarUrl} size={56} />
         <View style={styles.flex}>
           <AppText variant="title" numberOfLines={1}>
             {firstName} {lastName}
@@ -37,7 +46,7 @@ export function DrawerProfile({ firstName, lastName, email, upcomingCount, unrea
 
       <View style={styles.stats}>
         <Stat value={upcomingCount} label="RDV à venir" />
-        <Stat value={unreadCount} label="Rappels non lus" />
+        <Stat value={unreadCount} label="Notifications non lues" />
       </View>
     </View>
   );

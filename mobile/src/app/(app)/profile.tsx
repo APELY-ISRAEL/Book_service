@@ -1,80 +1,59 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Mail } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
-import { Alert } from 'react-native';
 
+import { ChangePasswordForm } from '@/components/account/change-password-form';
 import { ProfileAvatar } from '@/components/account/profile-avatar';
-import { FormBanner, FormBody, FormRow } from '@/components/form/form-layout';
-import { FormPhoneField } from '@/components/form/form-phone-field';
-import { FormTextField } from '@/components/form/form-text-field';
+import { ProfileInfoForm } from '@/components/account/profile-info-form';
 import { AppScreen } from '@/components/navigation/app-screen';
-import { Button } from '@/components/ui/button';
-// API — PATCH /me, then PUT /me/avatar for the photo.
-import { CURRENT_USER, updateCurrentUser } from '@/mocks/user';
-import { profileSchema, type ProfileForm } from '@/validation/account.schemas';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { useAuth } from '@/hooks/use-auth';
+import { useAvatarUpload } from '@/hooks/use-avatar-upload';
+
+type Tab = 'info' | 'password';
 
 export default function ProfileScreen() {
-  const [saved, setSaved] = useState(false);
+  const params = useLocalSearchParams<{ tab?: Tab }>();
+  const { user } = useAuth();
+  const avatar = useAvatarUpload();
+  const [tab, setTab] = useState<Tab>(params.tab === 'password' ? 'password' : 'info');
 
-  const { control, handleSubmit, formState, reset } = useForm<ProfileForm>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: {
-      firstName: CURRENT_USER.firstName,
-      lastName: CURRENT_USER.lastName,
-      email: CURRENT_USER.email,
-      phoneCountry: CURRENT_USER.phoneCountry,
-      phone: CURRENT_USER.phone,
-    },
-  });
-  const [firstName, lastName, email] = useWatch({ control, name: ['firstName', 'lastName', 'email'] });
+  // Settings can open a given tab while the screen is already mounted.
+  const [shownParam, setShownParam] = useState(params.tab);
+  if (shownParam !== params.tab) {
+    setShownParam(params.tab);
+    if (params.tab) setTab(params.tab);
+  }
 
-  const onSubmit = handleSubmit(async (values) => {
-    // API — await userService.updateMe({ ...values, phone: toE164(values.phone, values.phoneCountry) });
-    updateCurrentUser(values);
-    reset(values);
-    setSaved(true);
-  });
+  // The (app) layout only renders for a signed-in user.
+  if (!user) return null;
+
+  const changeTab = (next: Tab) => {
+    setTab(next);
+    router.setParams({ tab: next });
+  };
 
   return (
     <AppScreen title="Mon profil" hasTabBar={false}>
       <ProfileAvatar
-        firstName={firstName}
-        lastName={lastName}
-        email={email}
-        onChangePhoto={() => Alert.alert('Photo de profil', 'Le choix de la photo arrive dans une prochaine version.')}
+        firstName={user.firstName}
+        lastName={user.lastName}
+        email={user.email ?? ''}
+        avatarUrl={user.avatarUrl}
+        uploading={avatar.uploading}
+        onChangePhoto={avatar.pick}
       />
 
-      {saved && !formState.isDirty && <FormBanner>Vos informations ont été mises à jour.</FormBanner>}
+      <SegmentedControl
+        value={tab}
+        onChange={changeTab}
+        options={[
+          { value: 'info', label: 'Informations' },
+          { value: 'password', label: 'Mot de passe' },
+        ]}
+      />
 
-      <FormBody>
-        <FormRow>
-          <FormTextField control={control} name="firstName" label="Prénom" autoComplete="given-name" />
-          <FormTextField control={control} name="lastName" label="Nom" autoComplete="family-name" />
-        </FormRow>
-        <FormTextField
-          control={control}
-          name="email"
-          label="E-mail"
-          icon={Mail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-        />
-        <FormPhoneField
-          control={control}
-          name="phone"
-          countryName="phoneCountry"
-          label="Numéro de portable"
-          hint="Utilisé pour vos rappels la veille de chaque rendez-vous."
-        />
-        <Button
-          title="Enregistrer"
-          disabled={!formState.isDirty}
-          loading={formState.isSubmitting}
-          onPress={() => onSubmit()}
-        />
-      </FormBody>
+      {/* `key`: the form starts again from the saved values when the user changes. */}
+      {tab === 'info' ? <ProfileInfoForm key={user.id} user={user} /> : <ChangePasswordForm />}
     </AppScreen>
   );
 }

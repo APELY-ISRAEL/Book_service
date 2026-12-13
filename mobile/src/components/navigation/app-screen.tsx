@@ -11,13 +11,15 @@ interface AppScreenProps {
   footer?: ReactNode;
   /** Inside the tabs, the tab bar already handles the bottom inset. */
   hasTabBar?: boolean;
+  /** Sub-page: back arrow instead of the menu. */
+  showBack?: boolean;
 }
 
 /** Frame of the signed-in screens: header, then the sections spaced evenly. */
-export function AppScreen({ title, children, footer, hasTabBar = true }: AppScreenProps) {
+export function AppScreen({ title, children, footer, hasTabBar = true, showBack = false }: AppScreenProps) {
   return (
     <Screen edges={hasTabBar ? ['top'] : ['top', 'bottom']} contentStyle={styles.content} footer={footer}>
-      <AppHeader title={title} />
+      <AppHeader title={title} showBack={showBack} />
       {children}
     </Screen>
   );

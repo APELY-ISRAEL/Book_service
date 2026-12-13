@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Navigation } from 'lucide-react-native';
+import { BadgeCheck, CalendarDays, Clock, MapPin } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { RatingTag } from '@/components/client/rating-tag';
@@ -11,7 +11,7 @@ import { AppColors } from '@/constants/colors';
 import { Radius } from '@/constants/layout';
 import type { TimeSlot } from '@/types/booking';
 import type { ServiceOffer } from '@/types/catalog';
-import { formatDistance, formatDuration, formatPrice, formatSlotDay, formatTime } from '@/utils/format';
+import { formatDuration, formatPrice, formatSlotDay, formatTime } from '@/utils/format';
 
 interface ServiceOfferCardProps {
   offer: ServiceOffer;
@@ -20,7 +20,7 @@ interface ServiceOfferCardProps {
 }
 
 export function ServiceOfferCard({ offer, nextSlot, onBook }: ServiceOfferCardProps) {
-  const { service, shop, category, rating, distanceMeters, highlights } = offer;
+  const { service, shop, category, rating } = offer;
   const isFree = service.price === 0;
   const next = nextSlot ? new Date(nextSlot.startAt) : null;
 
@@ -32,7 +32,7 @@ export function ServiceOfferCard({ offer, nextSlot, onBook }: ServiceOfferCardPr
           <RatingTag rating={rating} />
         </View>
         <View style={[styles.overlay, styles.topRight]}>
-          <Tag icon={Navigation} label={formatDistance(distanceMeters)} />
+          <Tag icon={MapPin} label={shop.ville} />
         </View>
         {next && (
           <View style={[styles.overlay, styles.bottomLeft, styles.next]}>
@@ -51,7 +51,8 @@ export function ServiceOfferCard({ offer, nextSlot, onBook }: ServiceOfferCardPr
               {shop.name}
             </AppText>
             <AppText variant="small" color="textMuted" numberOfLines={1}>
-              {shop.description} · {category.name}
+              {shop.description ? `${shop.description} · ` : ''}
+              {category.name}
             </AppText>
           </View>
           <View style={styles.price}>
@@ -66,9 +67,8 @@ export function ServiceOfferCard({ offer, nextSlot, onBook }: ServiceOfferCardPr
 
         <View style={styles.tags}>
           <Tag icon={Clock} label={formatDuration(service.durationMinutes)} />
-          {highlights.map((highlight, index) => (
-            <Tag key={highlight} label={highlight} tone={index === highlights.length - 1 ? 'warning' : 'neutral'} />
-          ))}
+          {shop.isVerified && <Tag icon={BadgeCheck} label="Vérifié" tone="primary" />}
+          {!shop.isOnlineBookingEnabled && <Tag label="Sur demande" tone="warning" />}
         </View>
 
         <Button title="Voir les créneaux" size="medium" iconRight={CalendarDays} onPress={onBook} />

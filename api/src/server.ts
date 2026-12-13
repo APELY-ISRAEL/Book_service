@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { setDefaultResultOrder } from 'node:dns';
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import zodValidationPlugin from './plugins/zod-validation.plugin.js';
@@ -38,6 +39,10 @@ import { adminSessionController } from './controllers/admin-session.controller.j
 import { adminModerationController } from './controllers/admin-moderation.controller.js';
 import { auditLogController } from './controllers/audit-log.controller.js';
 import { platformSettingsController } from './controllers/platform-settings.controller.js';
+
+// Outgoing calls (Brevo, S3…) over IPv4 first: Brevo only accepts the IPs authorised
+// on the account, and the machine's IPv6 addresses rotate.
+setDefaultResultOrder('ipv4first');
 
 // Fail fast on missing secrets in production.
 assertUserAuthConfig();

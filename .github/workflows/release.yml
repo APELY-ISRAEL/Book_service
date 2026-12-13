@@ -1,0 +1,51 @@
+# Creates a GitHub Release for every pushed tag v* (e.g. v1.0.0),
+# after checking that the API, the web app and the mobile app still build.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: API — install and typecheck
+        working-directory: api
+        run: npm ci && npm run typecheck
+
+      - name: Web — install and build
+        working-directory: admin
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.com
+        run: npm ci && npm run build
+
+      - name: Mobile — install and lint
+        working-directory: mobile
+        run: npm ci && npm run lint
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip the deliverables
+        run: zip -r "serenite-rdv-livrables-${GITHUB_REF_NAME}.zip" livrables
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Sérénité RDV $GITHUB_REF_NAME" \
+            --generate-notes \
+            "serenite-rdv-livrables-${GITHUB_REF_NAME}.zip"

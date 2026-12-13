@@ -1,7 +1,4 @@
-/**
- * Mirrors of the API contracts (api/src/contracts/v1/categorie, shop, service and avis).
- * Fields marked « proposé » are not in the API yet: needed by the mockups.
- */
+/** Mirrors of the API contracts (api/src/contracts/v1/categorie, shop, service, staff-member and avis). */
 
 export interface Category {
   id: string;
@@ -9,16 +6,28 @@ export interface Category {
   description: string | null;
 }
 
+export type ShopStatus = 'pending' | 'active' | 'suspended';
+
 export interface Shop {
   id: string;
+  ownerId: string;
   categoryId: string;
   name: string;
   description: string | null;
   address: string;
   postalCode: string;
   ville: string;
+  pays: string;
+  latitude: number | null;
+  longitude: number | null;
   phone: string | null;
+  status: ShopStatus;
+  isOnlineBookingEnabled: boolean;
+  isVerified: boolean;
+  /** Signed URL of the primary photo (`GET /shops/:id` only). */
   primaryPhotoUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Service {
@@ -29,12 +38,31 @@ export interface Service {
   price: number;
   durationMinutes: number;
   isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
-/** Proposé : the person who performs the service. */
+export type StaffRole = 'owner' | 'manager' | 'staff';
+
+/** `GET /shops/:shopId/staff`, `GET /staff/:id` */
+export interface StaffMember {
+  id: string;
+  shopId: string;
+  userId: string | null;
+  name: string;
+  email: string | null;
+  role: StaffRole;
+  color: string;
+  isActive: boolean;
+  serviceIds?: string[];
+  createdAt: string;
+}
+
+/** The person who performs the service, as the screens show it. */
 export interface Staff {
   id: string;
   name: string;
+  /** Role label, e.g. `Professionnel`. */
   role: string;
 }
 
@@ -49,12 +77,4 @@ export interface ServiceOffer {
   shop: Shop;
   category: Category;
   rating: RatingSummary;
-  /** Proposé */
-  distanceMeters: number;
-  /** Proposé : short selling points, e.g. `Annulation gratuite`. */
-  highlights: string[];
-  /** Proposé : shop checked by the platform. */
-  isVerified: boolean;
-  /** Proposé */
-  staff: Staff[];
 }

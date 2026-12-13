@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 import { AppColors } from '@/constants/colors';
 import { Radius } from '@/constants/layout';
 
-interface CustomAlertCardProps {
+interface SlotAlertCardProps {
   active: boolean;
+  loading?: boolean;
   onActivate: () => void;
 }
 
-/** Proposé : be notified when a matching slot opens. */
-export function CustomAlertCard({ active, onActivate }: CustomAlertCardProps) {
+/** `POST /me/slot-alerts`: be notified when a slot of this service frees up. */
+export function SlotAlertCard({ active, loading = false, onActivate }: SlotAlertCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.icon}>
@@ -23,12 +24,21 @@ export function CustomAlertCard({ active, onActivate }: CustomAlertCardProps) {
         )}
       </View>
       <View style={styles.flex}>
-        <AppText variant="label">{active ? 'Alerte activée' : 'Besoin d’un créneau sur mesure ?'}</AppText>
+        <AppText variant="label">{active ? 'Alerte activée' : 'Aucun créneau qui vous convient ?'}</AppText>
         <AppText variant="small" color="textMuted">
-          {active ? 'Vous serez prévenu dans Rappels.' : 'Activez une alerte pour être notifié.'}
+          {active
+            ? 'Vous serez prévenu dans Rappels dès qu’un créneau se libère.'
+            : 'Soyez prévenu dès qu’un créneau se libère dans les 14 jours.'}
         </AppText>
       </View>
-      {!active && <Button title="Créer" variant="outline" size="medium" onPress={onActivate} style={styles.button} />}
+      {!active && <Button
+          title="Créer"
+          variant="outline"
+          size="medium"
+          loading={loading}
+          onPress={onActivate}
+          style={styles.button}
+        />}
     </View>
   );
 }

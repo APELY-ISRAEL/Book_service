@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import {
   ActivateAdminRequest,
+  CheckAdminLinkRequest,
   AdminAuthResponse,
   AdminIdParam,
   AdminLoginRequest,
@@ -18,6 +19,7 @@ import {
   UpdateAdminProfileRequest,
   UpdateAdminRequest,
   type ActivateAdminInput,
+  type CheckAdminLinkInput,
   type AdminIdParamInput,
   type AdminLoginInput,
   type ChangeAdminPasswordInput,
@@ -68,6 +70,13 @@ export async function adminController(app: FastifyInstance) {
     config: { zodSchema: { body: ActivateAdminRequest }, apiDocs: { errors: [400] } },
   }, async (req, reply) => {
     return reply.send(await service.activate(req.body as ActivateAdminInput));
+  });
+
+  app.post('/admin/auth/check-link', {
+    config: { zodSchema: { body: CheckAdminLinkRequest }, apiDocs: { errors: [400] } },
+  }, async (req, reply) => {
+    const { token, purpose } = req.body as CheckAdminLinkInput;
+    return reply.send(await service.checkLink(token, purpose));
   });
 
   app.post('/admin/auth/forgot-password', {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,22 @@ export function AdminResetPasswordForm({ mode }: AdminResetPasswordFormProps) {
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
   const activating = mode === "activate";
+  // A link already used (account activated), replaced by a newer one or expired is refused up front.
+  const [linkState, setLinkState] = useState<"checking" | "valid" | "invalid">("checking");
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    adminApi("/admin/auth/check-link", {
+      method: "POST",
+      body: { token, purpose: activating ? "activation" : "password_reset" },
+    })
+      .then(() => !cancelled && setLinkState("valid"))
+      .catch(() => !cancelled && setLinkState("invalid"));
+    return () => {
+      cancelled = true;
+    };
+  }, [token, activating]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,11 +55,17 @@ export function AdminResetPasswordForm({ mode }: AdminResetPasswordFormProps) {
     setLoading(false);
   }
 
-  if (!token) {
+  if (!done && token && linkState === "checking") {
+    return <p className="text-sm text-muted-foreground">Vérification du lien…</p>;
+  }
+
+  if (!token || (!done && linkState === "invalid")) {
     return (
       <div className="flex flex-col gap-4">
         <p role="alert" className="rounded-lg border bg-card p-4 text-sm">
-          Ce lien est invalide ou a expiré. {activating ? "Demandez une nouvelle invitation à un Super Admin." : "Faites une nouvelle demande."}
+          {activating
+            ? "Ce lien d'invitation n'est plus utilisable : le compte est déjà activé, ou le lien a expiré ou été remplacé. Connectez-vous, ou demandez une nouvelle invitation à un Super Admin."
+            : "Ce lien est invalide ou a expiré. Faites une nouvelle demande."}
         </p>
         <Button variant="outline" render={<Link href={activating ? "/login" : "/forgot-password"} />} nativeButton={false}>
           {activating ? "Retour à la connexion" : "Nouvelle demande"}

@@ -73,3 +73,10 @@ export function formatSlotDay(date: Date, now = new Date()): string {
   if (isSameDay(date, addDays(now, 1))) return 'demain';
   return `${DAYS[date.getDay()].toLowerCase()} ${date.getDate()}`;
 }
+
+/** Local calendar day as the API expects it: `2025-10-13` */
+export function toDateParam(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}

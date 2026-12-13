@@ -10,15 +10,23 @@ import { NotificationItem } from './notification-item';
 interface NotificationListProps {
   notifications: AppNotification[];
   onPressItem: (notification: AppNotification) => void;
+  onLongPressItem?: (notification: AppNotification) => void;
+  /** Shows each message in full. */
+  expanded?: boolean;
 }
 
-export function NotificationList({ notifications, onPressItem }: NotificationListProps) {
+export function NotificationList({ notifications, onPressItem, onLongPressItem, expanded }: NotificationListProps) {
   return (
     <Card style={styles.card}>
       {notifications.map((notification, index) => (
         <Fragment key={notification.id}>
           {index > 0 && <View style={styles.divider} />}
-          <NotificationItem notification={notification} onPress={() => onPressItem(notification)} />
+          <NotificationItem
+            notification={notification}
+            expanded={expanded}
+            onPress={() => onPressItem(notification)}
+            onLongPress={onLongPressItem && (() => onLongPressItem(notification))}
+          />
         </Fragment>
       ))}
     </Card>
