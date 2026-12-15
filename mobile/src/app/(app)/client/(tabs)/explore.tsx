@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { CloudOff, SearchX, Store } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
 
+import { CityPicker } from '@/components/client/explore/city-picker';
 import { CategoryFilter } from '@/components/client/explore/category-filter';
 import { LocationBar } from '@/components/client/explore/location-bar';
 import { QuickRebookCard } from '@/components/client/explore/quick-rebook-card';
@@ -31,13 +31,13 @@ async function loadOffers(): Promise<ServiceOffer[]> {
 }
 
 /** First free slot of the service in the next days, day by day. */
-async function findNextSlot(serviceId: string): Promise<{ next?: TimeSlot; todayCount: number }> {
+async function findNextSlot(serviceId: string): Promise<{ next?: TimeSlot }> {
   const today = new Date();
   for (let i = 0; i < NEXT_SLOT_DAYS; i++) {
     const { slots } = await bookingService.getSlots(serviceId, addDays(today, i));
-    if (slots.length > 0) return { next: slots[0], todayCount: i === 0 ? slots.length : 0 };
+    if (slots.length > 0) return { next: slots[0] };
   }
-  return { todayCount: 0 };
+  return {};
 }
 
 export default function ExploreScreen() {
@@ -45,7 +45,9 @@ export default function ExploreScreen() {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [todayOnly, setTodayOnly] = useState(false);
-  const [slots, setSlots] = useState<Record<string, { next?: TimeSlot; todayCount: number }>>({});
+  const [city, setCity] = useState<string | null>(null);
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const [slots, setSlots] = useState<Record<string, { next?: TimeSlot }>>({});
 
   const categories = useApiQuery(getCategories, []);
   const offers = useApiQuery(loadOffers, [], { reloadOnFocus: true });
@@ -75,12 +77,25 @@ export default function ExploreScreen() {
       .filter(
         ({ offer: { service, shop, category }, nextSlot }) =>
           (categoryId === null || category.id === categoryId) &&
+          (city === null || shop.ville === city) &&
           (!todayOnly || (nextSlot && isSameDay(new Date(nextSlot.startAt), new Date()))) &&
           (query === '' || `${service.name} ${shop.name} ${category.name}`.toLowerCase().includes(query)),
       );
-  }, [offers.data, slots, search, categoryId, todayOnly]);
+  }, [offers.data, slots, search, categoryId, todayOnly, city]);
 
-  const availableToday = Object.values(slots).reduce((total, s) => total + s.todayCount, 0);
+  // Cities of the partner shops, with their number of prestations.
+  const cities = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { shop } of offers.data ?? []) counts.set(shop.ville, (counts.get(shop.ville) ?? 0) + 1);
+    return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }, [offers.data]);
+
+  // Starts on the client's city when the platform covers it.
+  const [cityInitialized, setCityInitialized] = useState(false);
+  if (!cityInitialized && offers.data) {
+    setCityInitialized(true);
+    if (user?.city && cities.some((c) => c.name === user.city)) setCity(user.city);
+  }
 
   const book = (serviceId: string) => router.navigate({ pathname: '/client/book', params: { serviceId } });
 
@@ -88,6 +103,7 @@ export default function ExploreScreen() {
     setSearch('');
     setCategoryId(null);
     setTodayOnly(false);
+    setCity(null);
   };
 
   const renderOffers = () => {
@@ -117,7 +133,7 @@ export default function ExploreScreen() {
         <EmptyState
           icon={SearchX}
           title="Aucun résultat"
-          message="Essayez un autre mot-clé, une autre catégorie ou retirez le filtre « aujourd'hui »."
+          message="Essayez un autre mot-clé, une autre ville, une autre catégorie ou retirez le filtre « aujourd'hui »."
           actionLabel="Réinitialiser"
           onAction={resetFilters}
         />
@@ -130,15 +146,13 @@ export default function ExploreScreen() {
 
   return (
     <AppScreen title="Explorer">
-      <LocationBar
-        city={user?.city ?? 'Votre ville'}
-        availableCount={availableToday}
-        onPressCity={() =>
-          Alert.alert('Ville', 'Renseignez votre ville dans votre profil.', [
-            { text: 'Plus tard', style: 'cancel' },
-            { text: 'Modifier le profil', onPress: () => router.navigate('/profile') },
-          ])
-        }
+      <LocationBar city={city} onPressCity={() => setCityPickerOpen(true)} />
+      <CityPicker
+        visible={cityPickerOpen}
+        cities={cities}
+        value={city}
+        onChange={setCity}
+        onClose={() => setCityPickerOpen(false)}
       />
 
       <SearchBar

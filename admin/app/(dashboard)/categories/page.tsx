@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { adminApi, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import type { Category } from "@/types/admin";
+import { toast } from "sonner";
 
 const EMPTY = { id: "", name: "", description: "" };
 
@@ -31,6 +32,7 @@ export default function CategoriesPage() {
     try {
       if (editing.id) await adminApi(`/admin/categories/${editing.id}`, { method: "PATCH", body: { name, description } });
       else await adminApi("/admin/categories", { method: "POST", body: { name, ...(description ? { description } : {}) } });
+      toast.success(editing.id ? "Catégorie modifiée." : "Catégorie créée.");
       setEditing(null);
       reload();
     } catch (err) {
@@ -42,6 +44,7 @@ export default function CategoriesPage() {
     setActionError("");
     try {
       await adminApi(`/admin/categories/${id}`, { method: "DELETE" });
+      toast.success("Catégorie supprimée.");
       reload();
     } catch (err) {
       setActionError(errorMessage(err, { 409: "Des établissements utilisent encore cette catégorie." }));

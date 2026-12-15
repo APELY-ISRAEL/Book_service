@@ -18,6 +18,8 @@ import { initials } from "@/lib/format";
 import { isStrongPassword, STRONG_PASSWORD_HINT } from "@/lib/validation";
 import { useApi } from "@/lib/use-api";
 import type { Admin, PlatformSettings } from "@/types/admin";
+import { toast } from "sonner";
+import { DisplayPreferencesCard } from "@/components/display-preferences-card";
 
 const TIMEZONES = [
   { value: "Europe/Paris", label: "Europe/Paris (UTC+1/+2)" },
@@ -38,7 +40,10 @@ export default function SettingsPage() {
   });
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const { data: platform } = useApi<PlatformSettings>("/admin/settings", undefined, adminApi);
-  const [message, setMessage] = useState("");
+  // Success messages appear as a green toast.
+  const setMessage = (text: string) => {
+    if (text) toast.success(text);
+  };
   const [profileError, setProfileError] = useState("");
   const [error, setError] = useState("");
 
@@ -84,13 +89,7 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-extrabold">Paramètres</h1>
         <p className="text-muted-foreground">Votre compte administrateur et la configuration de la plateforme.</p>
       </div>
-      {message && (
-        <p role="status" className="text-sm font-semibold text-success">
-          {message}
-        </p>
-      )}
-
-      <Tabs defaultValue="compte" onValueChange={() => setMessage("")}>
+      <Tabs defaultValue="compte">
         <TabsList>
           <TabsTrigger value="compte">Compte</TabsTrigger>
           <TabsTrigger value="securite">Sécurité</TabsTrigger>
@@ -160,6 +159,7 @@ export default function SettingsPage() {
               </form>
             </CardContent>
           </Card>
+          <DisplayPreferencesCard />
         </TabsContent>
 
         {/* ── Sécurité ── */}

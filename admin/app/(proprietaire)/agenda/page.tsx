@@ -20,6 +20,7 @@ import { BOOKING_STATUS_LABELS, formatDuration, formatMoney } from "@/lib/format
 import { useApi } from "@/lib/use-api";
 import type { BookingStatus } from "@/types/admin";
 import type { AgendaBooking, ApiStaffMember, Appointment, DayHours, DayOfWeek } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   MONDAY: "Lundi",
@@ -107,7 +108,6 @@ function ShopAgenda({ shopId }: { shopId: string }) {
   const [editedHours, setEditedHours] = useState<DayHours[] | null>(null);
   const [closure, setClosure] = useState<typeof EMPTY_CLOSURE | null>(null);
   const [closureError, setClosureError] = useState("");
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -133,6 +133,7 @@ function ShopAgenda({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/bookings/${id}/status`, { method: "PATCH", body: { status } });
+      toast.success({ ACCEPTED: "Réservation confirmée.", REJECTED: "Réservation refusée.", CANCELLED: "Réservation annulée.", COMPLETED: "Rendez-vous marqué comme terminé.", PENDING: "Réservation remise en attente." }[status]);
       reloadAgenda();
       setSelectedId(null);
     } catch (err) {
@@ -142,7 +143,6 @@ function ShopAgenda({ shopId }: { shopId: string }) {
 
   function updateDay(day: DayOfWeek, changes: { open?: boolean; start?: string; end?: string }) {
     setEditedHours(hours.map((hour) => (hour.day === day ? { ...hour, ...changes } : hour)));
-    setSaved(false);
   }
 
   /** Only the days that changed are written: their other windows are replaced by this one. */
@@ -166,7 +166,7 @@ function ShopAgenda({ shopId }: { shopId: string }) {
         if (first) await api(`/availabilities/${first.id}`, { method: "PATCH", body: { ...times, isActive: true } });
         else await api(`/shops/${shopId}/availabilities`, { method: "POST", body: { ...times, dayOfWeek: hour.day } });
       }
-      setSaved(true);
+            toast.success("Horaires enregistrés.");
     } catch (err) {
       setError(errorMessage(err, { 400: "Vérifiez les horaires : la fermeture doit être après l'ouverture." }));
     }
@@ -184,6 +184,7 @@ function ShopAgenda({ shopId }: { shopId: string }) {
         method: "POST",
         body: { fromDate: closure.from, toDate: closure.to || closure.from, reason: closure.reason.trim() || undefined },
       });
+      toast.success("Fermeture ajoutée.");
       setClosure(null);
       reloadClosures();
     } catch (err) {
@@ -195,6 +196,7 @@ function ShopAgenda({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/closures/${id}`, { method: "DELETE" });
+      toast.success("Fermeture supprimée.");
       reloadClosures();
     } catch (err) {
       setError(errorMessage(err));
@@ -272,7 +274,6 @@ function ShopAgenda({ shopId }: { shopId: string }) {
                 </TableBody>
               </Table>
               <div className="flex items-center justify-end gap-3">
-                {saved && <span className="text-sm font-semibold text-success">Horaires enregistrés.</span>}
                 <Button onClick={saveHours} disabled={saving || !availabilities}>
                   Enregistrer
                 </Button>

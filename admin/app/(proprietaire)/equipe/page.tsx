@@ -15,6 +15,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { isValidEmail } from "@/lib/validation";
 import type { ApiStaffMember } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 const ROLE_LABELS: Record<ApiStaffMember["role"], string> = {
   owner: "Propriétaire",
@@ -92,6 +93,7 @@ function ShopTeam({ shopId }: { shopId: string }) {
       } else {
         await api(`/shops/${shopId}/staff`, { method: "POST", body: { name, role: member.role, color, ...(email ? { email } : {}) } });
       }
+      toast.success(member.id ? "Membre modifié." : "Membre ajouté à l'équipe.");
       setMember(null);
       reloadTeam();
     } catch (err) {
@@ -106,6 +108,7 @@ function ShopTeam({ shopId }: { shopId: string }) {
     setInviteError("");
     try {
       await api(`/shops/${shopId}/invitations`, { method: "POST", body: { email: invitation.email.trim(), role: invitation.role } });
+      toast.success("Invitation envoyée.");
       setInvitation(null);
       reloadInvitations();
     } catch (err) {
@@ -117,6 +120,7 @@ function ShopTeam({ shopId }: { shopId: string }) {
     setActionError("");
     try {
       await api(`/staff/${id}`, { method: "DELETE" });
+      toast.success("Membre retiré de l'équipe.");
       reloadTeam();
     } catch (err) {
       setActionError(errorMessage(err, { 409: "Ce membre ne peut pas être retiré : désactivez-le plutôt." }));
@@ -127,6 +131,7 @@ function ShopTeam({ shopId }: { shopId: string }) {
     setActionError("");
     try {
       await api(`/invitations/${id}`, { method: "DELETE" });
+      toast.success("Invitation annulée.");
       reloadInvitations();
     } catch (err) {
       setActionError(errorMessage(err));

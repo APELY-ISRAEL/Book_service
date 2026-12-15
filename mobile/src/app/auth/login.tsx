@@ -14,6 +14,7 @@ import { FormTextField } from '@/components/form/form-text-field';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { useAuth } from '@/hooks/use-auth';
+import { showSuccess } from '@/lib/flash/flash';
 import { authService } from '@/services/auth.service';
 import { getErrorMessage, isAccountNotActivated } from '@/utils/api-error-message';
 import { loginSchema, type LoginForm } from '@/validation/auth.schemas';
@@ -39,6 +40,7 @@ export default function LoginScreen() {
     setServerError(null);
     try {
       await signIn({ email, password }, { remember });
+      showSuccess('Connexion réussie', 'Bienvenue sur Sérénité RDV.');
       router.replace('/client/explore');
     } catch (error) {
       if (isAccountNotActivated(error)) {

@@ -4,10 +4,8 @@ import { Bell, ChevronLeft, Menu } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Sizes } from '@/constants/layout';
-import { useAuth } from '@/hooks/use-auth';
 import { useNotifications } from '@/providers/notifications-provider';
 
 interface AppHeaderProps {
@@ -18,7 +16,6 @@ interface AppHeaderProps {
 
 export function AppHeader({ title, showBack = false }: AppHeaderProps) {
   const navigation = useNavigation();
-  const { user } = useAuth();
   const { unreadCount } = useNotifications();
 
   // The drawer is a parent navigator: the action bubbles up to it.
@@ -27,7 +24,7 @@ export function AppHeader({ title, showBack = false }: AppHeaderProps) {
   return (
     <View style={styles.header}>
       {showBack ? (
-        <IconButton icon={ChevronLeft} accessibilityLabel="Retour" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/settings'))} />
+        <IconButton icon={ChevronLeft} accessibilityLabel="Retour" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/client/explore'))} />
       ) : (
         <IconButton icon={Menu} accessibilityLabel="Ouvrir le menu" onPress={openMenu} />
       )}
@@ -40,7 +37,6 @@ export function AppHeader({ title, showBack = false }: AppHeaderProps) {
         badgeCount={unreadCount}
         onPress={() => router.navigate('/settings/notifications')}
       />
-      {user && <Avatar firstName={user.firstName} lastName={user.lastName} uri={user.avatarUrl} onPress={openMenu} />}
     </View>
   );
 }

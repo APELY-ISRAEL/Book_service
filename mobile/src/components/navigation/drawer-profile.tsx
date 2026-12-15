@@ -4,15 +4,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { AppColors } from '@/constants/colors';
-import { Radius } from '@/constants/layout';
 
 interface DrawerProfileProps {
   firstName: string;
   lastName: string;
   email: string;
   avatarUrl?: string | null;
-  upcomingCount: number;
-  unreadCount: number;
   onPressProfile: () => void;
 }
 
@@ -21,8 +18,6 @@ export function DrawerProfile({
   lastName,
   email,
   avatarUrl,
-  upcomingCount,
-  unreadCount,
   onPressProfile,
 }: DrawerProfileProps) {
   return (
@@ -43,24 +38,6 @@ export function DrawerProfile({
         </View>
         <ChevronRight size={20} color={AppColors.textMuted} />
       </Pressable>
-
-      <View style={styles.stats}>
-        <Stat value={upcomingCount} label="RDV à venir" />
-        <Stat value={unreadCount} label="Notifications non lues" />
-      </View>
-    </View>
-  );
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <AppText variant="display" color="primary">
-        {value}
-      </AppText>
-      <AppText variant="caption" color="textMuted">
-        {label}
-      </AppText>
     </View>
   );
 }
@@ -76,15 +53,5 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  stats: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  stat: {
-    flex: 1,
-    padding: 12,
-    borderRadius: Radius.md,
-    backgroundColor: AppColors.surfaceSelected,
   },
 });

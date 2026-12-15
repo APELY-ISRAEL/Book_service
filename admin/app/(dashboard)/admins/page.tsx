@@ -28,6 +28,7 @@ import { ADMIN_ROLE_LABELS, type AdminRole } from "@/lib/navigation";
 import { useApi } from "@/lib/use-api";
 import { isValidEmail } from "@/lib/validation";
 import type { Admin, TeamSession } from "@/types/admin";
+import { toast } from "sonner";
 
 const ROLE_ITEMS = [
   { value: "admin", label: ADMIN_ROLE_LABELS.admin },
@@ -68,6 +69,7 @@ function AdminsManager() {
     setNotice("");
     try {
       await adminApi<Admin>(`/admin/admins/${id}`, { method: "PATCH", body: changes });
+      toast.success("Administrateur mis à jour.");
       reload();
       setSessionsVersion((version) => version + 1);
     } catch (err) {
@@ -93,6 +95,7 @@ function AdminsManager() {
         method: "POST",
         body: { ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim(), email },
       });
+      toast.success("Invitation créée.");
       setNotice(`Invitation créée pour ${email}. Le compte restera inactif tant qu'elle n'est pas acceptée.`);
       setActivationLink(created.activationToken ? `${window.location.origin}/activate?token=${encodeURIComponent(created.activationToken)}` : "");
       setCopied(false);
@@ -113,6 +116,7 @@ function AdminsManager() {
     setNotice("");
     try {
       await adminApi(`/admin/admins/${id}`, { method: "DELETE" });
+      toast.success("Administrateur supprimé.");
       reload();
       setSessionsVersion((version) => version + 1);
     } catch (err) {
@@ -293,6 +297,7 @@ function TeamSessions() {
     setError("");
     try {
       await adminApi(`/admin/sessions/${id}`, { method: "DELETE" });
+      toast.success("Session fermée.");
       reload();
     } catch (err) {
       setError(errorMessage(err));

@@ -15,11 +15,14 @@ interface AppScreenProps {
   showBack?: boolean;
 }
 
-/** Frame of the signed-in screens: header, then the sections spaced evenly. */
+/** Frame of the signed-in screens: a fixed header, then the sections spaced evenly (they scroll). */
 export function AppScreen({ title, children, footer, hasTabBar = true, showBack = false }: AppScreenProps) {
   return (
-    <Screen edges={hasTabBar ? ['top'] : ['top', 'bottom']} contentStyle={styles.content} footer={footer}>
-      <AppHeader title={title} showBack={showBack} />
+    <Screen
+      edges={hasTabBar ? ['top'] : ['top', 'bottom']}
+      contentStyle={styles.content}
+      header={<AppHeader title={title} showBack={showBack} />}
+      footer={footer}>
       {children}
     </Screen>
   );
@@ -28,5 +31,6 @@ export function AppScreen({ title, children, footer, hasTabBar = true, showBack 
 const styles = StyleSheet.create({
   content: {
     gap: 20,
+    paddingTop: 8,
   },
 });

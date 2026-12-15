@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { api, ApiError, errorMessage, saveSession, type Session } from "@/lib/api";
 import { isValidEmail } from "@/lib/validation";
 import { PasswordInput } from "@/components/auth/password-input";
+import { toast } from "sonner";
 
 /** Login of the owner space. */
 export function OwnerLoginForm() {
@@ -36,6 +37,7 @@ export function OwnerLoginForm() {
       // This page stays mounted in the background: nothing must remain for the next visit.
       setPassword("");
       setLoading(false);
+      toast.success("Connexion réussie", { description: "Bienvenue sur Sérénité RDV." });
       router.push("/dashboard");
     } catch (err) {
       if (err instanceof ApiError && err.message === "Account deactivated") {

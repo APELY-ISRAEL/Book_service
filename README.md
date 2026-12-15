@@ -1,72 +1,84 @@
 # Sérénité RDV
 
-Plateforme de prise de rendez-vous (coiffure, coaching, espaces d'étude) : une **appli mobile** pour les clients, un **espace pro web** pour les établissements, une **console d'administration** et une **API REST** commune.
+Plateforme de prise de rendez-vous pour les petits établissements (salons, coachs, espaces d'étude…).
 
-| Dossier | Rôle | Stack |
-|---|---|---|
-| `api/` | API REST, seule à toucher la base | Node.js · Fastify 5 · Zod 4 · JWT · Drizzle ORM · PostgreSQL |
-| `admin/` | Espace pro + console admin | Next.js 16 · React 19 · Tailwind 4 · shadcn/ui |
-| `mobile/` | Appli client iOS / Android | Expo 58 · React Native 0.88 · Expo Router |
-| `livrables/` | Maquettes (PDF) et diagrammes UML (draw.io) | — |
+- Le **client** trouve un service et envoie une demande de réservation depuis l'application mobile.
+- Le **propriétaire** confirme ou refuse la demande depuis son espace web, gère son agenda, ses services et son équipe.
+- L'**administrateur** valide les établissements, gère les catégories et surveille la plateforme depuis la console web.
 
-## Fonctionnalités
+Chaque dossier a son propre README, avec ce qui est fait et ce qu'il reste à faire.
 
-**Client (mobile)**
-- Inscription avec code OTP par e-mail, connexion, mot de passe oublié, session sécurisée (refresh token).
-- Explorer : recherche, catégories, prochain créneau libre, filtre « disponible aujourd'hui ».
-- Réserver : jour, professionnel, créneau libre, confirmation ; déplacer ou annuler un RDV.
-- Mes RDV : à venir / historique, ajout à l'agenda du téléphone, avis (note + commentaire) après un RDV terminé.
-- Notifications : badge, bandeau en direct (RDV accepté, refusé, déplacé, rappel), boîte de réception.
-- Paramètres : profil, photo, mot de passe, canaux de notification, rappels et confirmation de présence, alertes de créneaux libérés, aide et mentions, suppression du compte.
+## Les dossiers
 
-**Propriétaire et équipe (web, espace pro)**
-- Création du compte et de l'établissement, horaires et fermetures, prestations et tarifs, photos.
-- Réservations : accepter, refuser, terminer (le client est notifié).
-- Équipe par invitation (lien à usage unique), agenda, clients, avis, comptabilité, abonnement.
+| Dossier | Rôle | Technologies | Port local |
+|---|---|---|---|
+| [`api/`](api/README.md) | API REST commune au mobile et au web : comptes, établissements, services, créneaux, réservations, avis, notifications, e-mails, administration. Base de 31 tables. | Fastify 5, TypeScript, Zod, PostgreSQL, Drizzle ORM, JWT, Swagger | 3000 (`/docs`) |
+| [`admin/`](admin/README.md) | Application web avec deux espaces : l'**espace propriétaire** (tableau de bord, agenda, réservations à confirmer, services, équipe, clients, avis, comptabilité, abonnement) et la **console d'administration** (établissements, utilisateurs, catégories, modération, journal). | Next.js 16, React 19, Tailwind CSS 4, shadcn/ui | 3001 |
+| [`mobile/`](mobile/README.md) | Application des clients : explorer, réserver, suivre et noter ses rendez-vous, notifications, rappels, alertes de créneaux. | Expo 58, React Native, Expo Router | Expo Go |
+| `.github/workflows/` | `release.yml` : à chaque tag `v*`, vérifie l'API, le web et le mobile puis crée la release GitHub. | GitHub Actions | — |
 
-**Admin plateforme (web, console)**
-- Validation / suspension des établissements, catégories, utilisateurs, propriétaires, abonnements.
-- Modération des avis, journal d'audit, administrateurs sur invitation (lien inutilisable après activation), 2FA.
+```
+mobile (client) ──┐
+                  ├──► api ──► PostgreSQL
+admin (web)  ─────┘      └──► e-mails (Brevo), photos (S3 / R2)
+```
 
-## Lancer le projet en local
+## Le parcours d'une réservation
 
-Prérequis : Node.js 22+, Docker (PostgreSQL), Expo Go sur le téléphone.
+1. Le client choisit un service, un jour et un créneau libre sur le mobile.
+2. La réservation est créée **« En attente »** et le propriétaire reçoit « Nouvelle demande de réservation… À confirmer ».
+3. Le propriétaire **confirme** ou **refuse** dans *Réservations* (web).
+4. Le client est prévenu dans l'application (et par e-mail).
+5. Après le rendez-vous, le propriétaire le marque terminé et le client peut laisser un avis.
+
+Le client et le propriétaire peuvent annuler ou déplacer un rendez-vous selon les règles de l'établissement. Un propriétaire peut activer « Confirmation automatique » dans *Paramètres* ; elle est désactivée par défaut.
+
+## Démarrage rapide
+
+Prérequis : Node.js 22, Docker (pour PostgreSQL), Expo Go sur le téléphone.
 
 ```bash
 docker run -d --name postgres-dev --restart unless-stopped -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
-cd api && npm install && npm run db:migrate && npm run db:seed && npm run dev   # http://localhost:3000/docs
-cd admin && npm install && npm run dev                                         # http://localhost:3001
-cd mobile && npm install && npx expo start                                     # scanner le QR code
+```
+```bash
+cd api && npm install && npm run db:migrate && npm run db:seed && npm run dev
+```
+```bash
+cd admin && npm install && npm run dev
+```
+```bash
+cd mobile && npm install && npx expo start
 ```
 
-Variables d'environnement (fichiers `.env`, jamais commités) :
+Fichiers d'environnement (jamais commités) : `api/.env`, `admin/.env.local` (`NEXT_PUBLIC_API_URL`), `mobile/.env` (`EXPO_PUBLIC_API_URL`). Le détail est dans chaque README.
 
-- `api/.env` : `DATABASE_URL`, `JWT_SECRET`, `ADMIN_JWT_SECRET`, `PORT`, `HOST`, `CORS_ORIGIN`, `OWNER_APP_URL`, `ADMIN_APP_URL`, `MAIL_FROM`, `BREVO_API_KEY`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`.
-- `admin/.env.local` : `NEXT_PUBLIC_API_URL`.
-- `mobile/.env` : `EXPO_PUBLIC_API_URL=http://<IP du PC>:3000` (téléphone sur le même Wi-Fi).
+`db:seed` ne crée que les rôles, le premier administrateur et les paramètres de la plateforme : les catégories se créent dans la console admin et les établissements par leurs propriétaires.
 
-## GitHub : dépôt et releases
+## État du projet
 
-1. **Pousser le code**
-   ```bash
-   git remote add origin https://github.com/<compte>/Book_service.git   # déjà fait si `git remote -v` l'affiche
-   git push -u origin master
-   ```
-2. **Autoriser les releases automatiques** : sur GitHub, *Settings › Actions › General › Workflow permissions* → cocher **Read and write permissions**.
-3. **Publier une version** : le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) se lance à chaque tag `v*`. Il vérifie l'API (TypeScript), le web (build) et le mobile (lint), puis crée la release avec les notes générées depuis les commits et joint le dossier `livrables/` (maquettes PDF, diagrammes draw.io) en `.zip`.
-   ```bash
-   git tag -a v1.0.0 -m "Version 1.0.0"
-   git push origin v1.0.0
-   ```
-   La release apparaît dans l'onglet **Releases** du dépôt. Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (ex. `v1.1.0` pour une nouvelle fonction, `v1.0.1` pour un correctif).
-4. **Release manuelle** (sans workflow) :
-   ```bash
-   gh release create v1.0.0 --generate-notes --title "Sérénité RDV v1.0.0"
-   ```
+**Fait et vérifié** (TypeScript et lint sans erreur sur les trois applications) :
+- l'API complète et documentée ;
+- le parcours client sur mobile ;
+- l'espace propriétaire et la console d'administration ;
+- la confirmation des réservations par le propriétaire ;
+- les notifications dans l'application et par e-mail ;
+- les invitations d'équipe par lien à usage unique, la double authentification des admins.
 
-## Documentation
+**Reste à faire :**
+- connexion avec Google (boutons présents, pas encore branchés) ;
+- stockage des photos (variables `S3_*` à renseigner) ;
+- domaine d'envoi des e-mails (`MAIL_FROM`) ;
+- tarifs des abonnements et paiement en ligne ;
+- notifications push (build EAS) ;
+- mise en ligne : API sur AWS EC2 (pm2 + Caddy), web sur Vercel, base sur Neon, mobile via EAS.
 
-- API : Swagger sur `http://localhost:3000/docs` (chaque appel prend `?api-version=v1`).
-- Dossier fonctionnel et schéma de la base : `docs/`.
-- Maquettes : `livrables/maquettes/Maquettes-mobile.pdf` (8 écrans) et `Maquettes-web.pdf` (5 écrans). Sources HTML dans `livrables/maquettes/sources/`.
-- Diagrammes (architecture, cas d'utilisation, classes, base de données, séquences, états, déploiement) : `livrables/diagrammes/` (un `.drawio` par diagramme, plus `serenite-rdv.drawio` qui les regroupe), à ouvrir avec [draw.io](https://app.diagrams.net). Pour le régénérer : `python3 livrables/diagrammes/sources/generer_diagrammes.py`.
+## Publier une version
+
+Une fois sur GitHub, activer *Settings › Actions › General › Workflow permissions › Read and write permissions*, puis :
+
+```bash
+git tag -a v1.0.0 -m "Version 1.0.0"
+```
+```bash
+git push origin v1.0.0
+```

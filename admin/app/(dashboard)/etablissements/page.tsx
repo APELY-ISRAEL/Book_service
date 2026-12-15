@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminApi, errorMessage } from "@/lib/api";
 import { useApi, useDebounced } from "@/lib/use-api";
 import type { Paginated, PlatformShop, ShopStatus } from "@/types/admin";
+import { toast } from "sonner";
 
 const STATUS_LABELS: Record<ShopStatus, string> = { pending: "En attente", active: "Actif", suspended: "Suspendu" };
 const STATUS_VARIANTS = { pending: "outline", active: "secondary", suspended: "destructive" } as const;
@@ -32,6 +33,7 @@ export default function EtablissementsPage() {
     setActionError("");
     try {
       await adminApi(`/admin/shops/${id}/status`, { method: "PATCH", body: { status: next } });
+      toast.success({ active: "Établissement validé.", suspended: "Établissement suspendu.", pending: "Établissement remis en attente." }[next]);
       reload();
       reloadPending();
     } catch (err) {
@@ -43,6 +45,7 @@ export default function EtablissementsPage() {
     setActionError("");
     try {
       await adminApi(`/admin/shops/${id}/verification`, { method: "PATCH", body: { isVerified } });
+      toast.success(isVerified ? "Badge « vérifié » ajouté." : "Badge « vérifié » retiré.");
       reload();
     } catch (err) {
       setActionError(errorMessage(err));

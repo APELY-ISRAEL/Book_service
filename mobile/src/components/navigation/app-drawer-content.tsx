@@ -1,65 +1,44 @@
 import { router, usePathname, type Href } from 'expo-router';
 import type { DrawerContentComponentProps } from 'expo-router/drawer';
-import { Bell, Compass, LogOut, Settings, UserRound, type LucideIcon } from 'lucide-react-native';
+import {
+  Bell,
+  CalendarDays,
+  FileText,
+  Globe,
+  LifeBuoy,
+  Lock,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  UserRound,
+  X,
+} from 'lucide-react-native';
+import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppVersion } from '@/components/account/app-version';
 import { AppText } from '@/components/ui/app-text';
 import { BrandMark } from '@/components/ui/brand-mark';
+import { IconButton } from '@/components/ui/icon-button';
 import { APP_NAME } from '@/constants/app';
 import { AppColors } from '@/constants/colors';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useAuth } from '@/hooks/use-auth';
-import { bookingService, isUpcoming, toAppointments } from '@/services/booking.service';
-import { useNotifications } from '@/providers/notifications-provider';
 
+import { DrawerAccordion } from './drawer-accordion';
+import { DrawerChoice } from './drawer-choice';
 import { DrawerLink } from './drawer-link';
-import { DrawerNextAppointment } from './drawer-next-appointment';
 import { DrawerProfile } from './drawer-profile';
 
-interface MenuItem {
-  label: string;
-  icon: LucideIcon;
-  href: Href;
-  /** Also active on the sub-pages. */
-  matchPrefix?: string;
-}
-
-// The client sections are in the bottom tabs: the menu only links back to them.
-const SECTIONS: { title: string; items: MenuItem[] }[] = [
-  {
-    title: 'Mon compte',
-    items: [
-      { label: 'Mon profil', icon: UserRound, href: '/profile' },
-      { label: 'Notifications', icon: Bell, href: '/settings/notifications' },
-      { label: 'Paramètres', icon: Settings, href: '/settings' },
-    ],
-  },
-  {
-    title: 'Application',
-    items: [{ label: 'Accueil', icon: Compass, href: '/client/explore', matchPrefix: '/client' }],
-  },
-];
-
+/** Menu sliding from the left: the account and all the settings, laid out directly. */
 export function AppDrawerContent({ navigation }: DrawerContentComponentProps) {
   const pathname = usePathname();
   const { user: authUser, signOut } = useAuth();
-  const { unreadCount } = useNotifications();
+  // Shown only for now: the app is in French and in the light theme.
+  const [language, setLanguage] = useState<'fr' | 'en'>('fr');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   // The (app) layout only renders for a signed-in user.
   const user = authUser ?? { firstName: '', lastName: '', email: null };
-
-  // Refreshed on each page change, so the counters follow what the user just did.
-  const summary = useApiQuery(
-    async () => {
-      const { data } = await bookingService.listMine({ from: new Date().toISOString() });
-      const upcoming = data
-        .filter((booking) => isUpcoming({ booking }))
-        .sort((a, b) => a.startAt.localeCompare(b.startAt));
-      const [next] = await toAppointments(upcoming.slice(0, 1));
-      return { upcomingCount: upcoming.length, next: next ?? null };
-    },
-    [pathname],
-  );
 
   const go = (href: Href) => {
     navigation.closeDrawer();
@@ -81,48 +60,86 @@ export function AppDrawerContent({ navigation }: DrawerContentComponentProps) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.brand}>
-          <BrandMark />
-          <AppText variant="title">{APP_NAME}</AppText>
-        </View>
+      <View style={styles.brand}>
+        <BrandMark />
+        <AppText variant="title" style={styles.flex}>
+          {APP_NAME}
+        </AppText>
+        <IconButton icon={X} accessibilityLabel="Fermer le menu" onPress={() => navigation.closeDrawer()} />
+      </View>
 
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <DrawerProfile
           firstName={user.firstName}
           lastName={user.lastName}
           email={user.email ?? ''}
           avatarUrl={authUser?.avatarUrl}
-          upcomingCount={summary.data?.upcomingCount ?? 0}
-          unreadCount={unreadCount}
           onPressProfile={() => go('/profile')}
         />
 
-        {summary.data?.next && (
-          <DrawerNextAppointment appointment={summary.data.next} onPress={() => go('/client/appointments')} />
-        )}
+        <Section title="Mon compte">
+          <DrawerLink label="Profil" icon={UserRound} active={pathname === '/profile'} onPress={() => go('/profile')} />
+        </Section>
 
-        {SECTIONS.map((section) => (
-          <View key={section.title} style={styles.section}>
-            <AppText variant="caption" color="textMuted" style={styles.sectionTitle}>
-              {section.title.toUpperCase()}
-            </AppText>
-            {section.items.map((item) => (
-              <DrawerLink
-                key={item.label}
-                label={item.label}
-                icon={item.icon}
-                active={item.matchPrefix ? pathname.startsWith(item.matchPrefix) : pathname === item.href}
-                onPress={() => go(item.href)}
-              />
-            ))}
-          </View>
-        ))}
+        <Section title="Paramètres">
+          <DrawerLink
+            label="Notifications"
+            icon={Bell}
+            active={pathname === '/settings/notification-preferences'}
+            onPress={() => go('/settings/notification-preferences')}
+          />
+          <DrawerLink
+            label="Réservations"
+            icon={CalendarDays}
+            active={pathname === '/settings/bookings'}
+            onPress={() => go('/settings/bookings')}
+          />
+          <DrawerChoice
+            label="Langue"
+            icon={Globe}
+            options={[
+              { value: 'fr', label: 'Français' },
+              { value: 'en', label: 'English' },
+            ]}
+            value={language}
+            onChange={setLanguage}
+            note={language === 'en' ? 'La version anglaise sera bientôt disponible.' : undefined}
+          />
+          <DrawerChoice
+            label="Thème"
+            icon={Moon}
+            options={[
+              { value: 'light', label: 'Clair' },
+              { value: 'dark', label: 'Sombre' },
+            ]}
+            value={theme}
+            onChange={setTheme}
+            note={theme === 'dark' ? 'Le thème sombre sera bientôt disponible.' : undefined}
+          />
+          <DrawerAccordion label="Aide et confidentialité" icon={ShieldCheck}>
+            <DrawerLink label="Centre d'aide" icon={LifeBuoy} onPress={() => go({ pathname: '/settings/legal', params: { page: 'help' } })} />
+            <DrawerLink label="Conditions d'utilisation" icon={FileText} onPress={() => go({ pathname: '/settings/legal', params: { page: 'terms' } })} />
+            <DrawerLink label="Confidentialité" icon={Lock} onPress={() => go({ pathname: '/settings/legal', params: { page: 'privacy' } })} />
+          </DrawerAccordion>
+        </Section>
       </ScrollView>
 
       <View style={styles.footer}>
         <DrawerLink label="Se déconnecter" icon={LogOut} danger onPress={confirmSignOut} />
+        <AppVersion />
       </View>
     </SafeAreaView>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="caption" color="textMuted" style={styles.sectionTitle}>
+        {title.toUpperCase()}
+      </AppText>
+      {children}
+    </View>
   );
 }
 
@@ -131,14 +148,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: AppColors.surface,
   },
-  content: {
-    padding: 20,
-    gap: 22,
-  },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  flex: {
+    flex: 1,
+  },
+  content: {
+    padding: 20,
+    paddingTop: 12,
+    gap: 22,
   },
   section: {
     gap: 2,
@@ -151,6 +175,7 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: 20,
     paddingVertical: 8,
+    gap: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: AppColors.divider,
   },

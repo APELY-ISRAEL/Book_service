@@ -22,6 +22,7 @@ import { adminApi, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useApi, useDebounced } from "@/lib/use-api";
 import type { Paginated, PlatformUser } from "@/types/admin";
+import { toast } from "sonner";
 
 export default function UsersPage() {
   const [search, setSearch] = useState("");
@@ -35,6 +36,7 @@ export default function UsersPage() {
     setActionError("");
     try {
       await adminApi(`/admin/users/${id}/status`, { method: "PATCH", body: { isActive } });
+      toast.success(isActive ? "Compte réactivé." : "Compte désactivé.");
       reload();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -45,6 +47,7 @@ export default function UsersPage() {
     setActionError("");
     try {
       await adminApi(`/admin/users/${id}`, { method: "DELETE" });
+      toast.success("Compte supprimé.");
       reload();
     } catch (err) {
       setActionError(errorMessage(err, { 409: "Ce compte a encore des établissements ou des réservations : désactivez-le plutôt." }));

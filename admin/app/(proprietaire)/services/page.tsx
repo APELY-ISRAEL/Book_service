@@ -15,6 +15,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatDuration, formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { ApiStaffMember, Service } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 type ApiService = Omit<Service, "description" | "memberIds"> & { description: string | null };
 
@@ -54,6 +55,7 @@ function ShopServices({ shopId }: { shopId: string }) {
         ? await api<ApiService>(`/services/${editing.id}`, { method: "PATCH", body: { ...fields, description: description || null } })
         : await api<ApiService>(`/shops/${shopId}/services`, { method: "POST", body: { ...fields, description: description || undefined } });
       await api(`/services/${saved.id}/staff`, { method: "PUT", body: { staffIds: editing.memberIds } });
+      toast.success(editing.id ? "Service modifié." : "Service créé.");
       reload();
       reloadStaff();
       setEditing(null);
@@ -67,6 +69,7 @@ function ShopServices({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/services/${service.id}`, { method: "PATCH", body: { isActive } });
+      toast.success(isActive ? "Service mis en ligne." : "Service retiré de la vente en ligne.");
       reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -77,6 +80,7 @@ function ShopServices({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/services/${id}`, { method: "DELETE" });
+      toast.success("Service supprimé.");
       reload();
     } catch (err) {
       setError(errorMessage(err, { 409: "Ce service a déjà des réservations : retirez-le plutôt de la vente en ligne." }));

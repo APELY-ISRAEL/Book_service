@@ -10,6 +10,7 @@ import { adminApi, errorMessage } from "@/lib/api";
 import { formatStars } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { Paginated, ReportedReview } from "@/types/admin";
+import { toast } from "sonner";
 
 type Status = "reported" | "kept" | "removed";
 
@@ -24,6 +25,7 @@ export default function ModerationPage() {
     setError("");
     try {
       await adminApi(`/admin/avis/${id}/moderation`, { method: "PATCH", body: { decision } });
+      toast.success(decision === "kept" ? "Avis conservé." : "Avis retiré.");
       reload();
     } catch (err) {
       setError(errorMessage(err, { 409: "Cet avis a déjà été traité." }));

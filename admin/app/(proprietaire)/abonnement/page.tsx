@@ -19,6 +19,7 @@ import { FieldError } from "@/components/ui/field";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { toast } from "sonner";
 
 interface Plan {
   plan: string;
@@ -54,6 +55,7 @@ export default function AbonnementPage() {
     try {
       if (subscription) await api("/me/subscription/plan", { method: "PATCH", body: { plan } });
       else await api("/me/subscription", { method: "POST", body: { plan } });
+      toast.success("Abonnement mis à jour.");
       reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -64,6 +66,7 @@ export default function AbonnementPage() {
     setError("");
     try {
       await api("/me/subscription/cancel", { method: "POST" });
+      toast.success("Abonnement résilié.");
       reload();
     } catch (err) {
       setError(errorMessage(err));

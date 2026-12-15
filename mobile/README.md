@@ -1,56 +1,64 @@
-# Welcome to your Expo app 👋
+# Mobile — Sérénité RDV (application client)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Application des clients : trouver un service, réserver un créneau libre, suivre ses rendez-vous.
+Expo 58 · React Native · Expo Router · TypeScript. Les données viennent de l'API (`../api`).
 
-## Get started
+## Ce qui est fait
 
-1. Install dependencies
+| Écran | Fichier | Contenu |
+|---|---|---|
+| Introduction animée | `src/app/aniamtion.tsx` | À chaque lancement, « Passer » pour continuer |
+| Bienvenue | `src/app/auth/welcome.tsx` | Premier lancement |
+| Connexion, inscription | `auth/login.tsx`, `auth/register.tsx` | E-mail et mot de passe, force du mot de passe, CGU |
+| Code de vérification | `auth/otp.tsx` | Code à 6 chiffres reçu par e-mail |
+| Mot de passe oublié | `auth/email.tsx`, `auth/reset-password.tsx` | Code puis nouveau mot de passe |
+| Explorer | `(app)/client/(tabs)/explore.tsx` | Ville, recherche, catégories, réservation rapide, recommandations |
+| Réserver | `(app)/client/(tabs)/book.tsx` | Jour, professionnel, créneau libre ; alerte si aucun créneau |
+| Mes RDV | `(app)/client/(tabs)/appointments.tsx` | À venir / historique, statut, modifier, annuler, ajouter à l'agenda, noter |
+| Menu, profil | `(app)/profile.tsx` | Informations, photo, mot de passe |
+| Paramètres | `(app)/settings/` | Notifications, rappels et confirmation de présence, alertes de créneaux, aide et mentions |
 
-   ```bash
-   npm install
-   ```
+**Réservation :** la demande part avec le statut « En attente ». Le message « Demande envoyée. Le professionnel va confirmer votre rendez-vous. » s'affiche, puis le client est prévenu quand le propriétaire confirme ou refuse.
 
-2. Start the app
+Barre d'onglets : l'onglet actif est signalé par la couleur de son icône. Police Plus Jakarta Sans, icônes Lucide.
 
-   ```bash
-   npx expo start
-   ```
+## Lancer en local
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+L'API doit tourner et être joignable depuis le téléphone (`HOST=0.0.0.0`).
 
 ```bash
-npm run reset-project
+npm install
+npx expo start      # scanner le QR code avec Expo Go
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Fichier `mobile/.env` :
 
-### Other setup steps
+```
+EXPO_PUBLIC_API_URL=http://<adresse IP du PC>:3000
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Le téléphone et le PC doivent être sur le même réseau Wi-Fi. Avec `npx expo start --tunnel`, renseigner obligatoirement cette variable.
 
-## Learn more
+| Commande | Effet |
+|---|---|
+| `npx expo start` | Lance Metro (Expo Go, émulateur ou `w` pour le navigateur) |
+| `npx expo lint` | ESLint |
+| `npx tsc --noEmit` | Vérification TypeScript |
 
-To learn more about developing your project with Expo, look at the following resources:
+## Organisation
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+src/app/          écrans (routage par fichiers d'Expo Router)
+src/components/   composants par domaine (auth, client, account, navigation, ui…)
+src/services/     appels à l'API (auth, réservations, établissements…)
+src/providers/    session et état global
+src/constants/    couleurs, tailles, typographie
+src/validation/   schémas des formulaires
+```
 
-## Join the community
+## Ce qu'il reste à faire
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Connexion avec Google** : le bouton « Continuer avec Google » existe (`components/auth/social-login.tsx`), il affiche « bientôt disponible ».
+- **Notifications push** : nécessitent un build EAS ; avec Expo Go, l'application utilise la boîte de réception et le bandeau en direct.
+- **Publication** : build EAS (Android / iOS) qui pointe vers l'URL publique de l'API.
+- Le fichier de l'écran d'introduction s'appelle `aniamtion.tsx` (faute de frappe dans le nom, sans effet sur l'application).

@@ -14,6 +14,7 @@ import { formatStars, formatWhen } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { Paginated } from "@/types/admin";
 import type { OwnerReview } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 type Filter = "all" | "unanswered" | "reported";
 
@@ -47,6 +48,7 @@ function ShopReviews({ shopId }: { shopId: string }) {
     setDialogError("");
     try {
       await api(`/avis/${replying.review.id}/reply`, { method: "PUT", body: { reply: replying.text.trim() } });
+      toast.success("Réponse publiée.");
       setReplying(null);
       reload();
     } catch (err) {
@@ -58,6 +60,7 @@ function ShopReviews({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/avis/${id}/reply`, { method: "DELETE" });
+      toast.success("Réponse supprimée.");
       reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -71,6 +74,7 @@ function ShopReviews({ shopId }: { shopId: string }) {
     setDialogError("");
     try {
       await api(`/avis/${reporting.review.id}/report`, { method: "POST", body: { reason: reporting.text.trim() } });
+      toast.success("Avis signalé à l'équipe Sérénité RDV.");
       setReporting(null);
       reload();
       reloadRating();

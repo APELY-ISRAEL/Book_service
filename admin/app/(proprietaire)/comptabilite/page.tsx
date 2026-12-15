@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { Paginated } from "@/types/admin";
 import { PAYMENT_METHOD_LABELS, type ApiStaffMember, type Payment, type PaymentMethod, type PaymentSummary, type ShopSettings } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 const NONE = "none";
 const EMPTY_FORM = { clientName: "", time: "", serviceId: NONE, memberId: NONE, amount: "", method: "cash" as PaymentMethod };
@@ -108,6 +109,7 @@ function ShopAccounting({ shopId }: { shopId: string }) {
       } else {
         await api(`/shops/${shopId}/payments`, { method: "POST", body: { ...fields, ...(serviceId ? { serviceId } : {}), ...(staffId ? { staffId } : {}) } });
       }
+      toast.success(editingId ? "Passage modifié." : "Passage enregistré.");
       setDialogOpen(false);
       reload();
     } catch (err) {
@@ -119,6 +121,7 @@ function ShopAccounting({ shopId }: { shopId: string }) {
     setActionError("");
     try {
       await api(`/payments/${id}`, { method: "DELETE" });
+      toast.success("Passage supprimé.");
       reload();
     } catch (err) {
       setActionError(errorMessage(err));

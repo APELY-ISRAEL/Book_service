@@ -9,6 +9,8 @@ import { Sizes } from '@/constants/layout';
 interface ScreenProps {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Stays visible above the scrolling content, e.g. the page header. */
+  header?: ReactNode;
   /** Stays visible under the scrolling content, e.g. a confirm bar. */
   footer?: ReactNode;
   /** Inside the tabs, the tab bar already handles the bottom inset. */
@@ -19,11 +21,12 @@ interface ScreenProps {
  * Screen frame: safe area, keyboard avoidance and scroll.
  * The content grows to full height, so `marginTop: 'auto'` pins a footer to the bottom.
  */
-export function Screen({ children, contentStyle, footer, edges = ['top', 'bottom'] }: ScreenProps) {
+export function Screen({ children, contentStyle, header, footer, edges = ['top', 'bottom'] }: ScreenProps) {
   return (
     <SafeAreaView style={styles.root} edges={edges}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {header && <View style={styles.header}>{header}</View>}
         <ScrollView
           contentContainerStyle={[styles.content, contentStyle]}
           keyboardShouldPersistTaps="handled"
@@ -52,6 +55,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Sizes.screenPadding,
     paddingTop: 12,
     paddingBottom: 24,
+  },
+  header: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: Sizes.screenPadding,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: AppColors.background,
   },
   footer: {
     paddingHorizontal: Sizes.screenPadding,

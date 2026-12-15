@@ -20,6 +20,8 @@ import { initials } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { isStrongPassword, isValidEmail, STRONG_PASSWORD_HINT } from "@/lib/validation";
 import { PAYMENT_METHOD_LABELS, type OwnerUser, type PaymentMethod, type ShopSettings } from "@/types/proprietaire";
+import { toast } from "sonner";
+import { DisplayPreferencesCard } from "@/components/display-preferences-card";
 
 type Option = { value: string; label: string };
 
@@ -94,7 +96,10 @@ interface OwnerProfile {
 
 export default function ParametresPage() {
   const { shop } = useOwner();
-  const [message, setMessage] = useState("");
+  // Success messages appear as a green toast.
+  const setMessage = (text: string) => {
+    if (text) toast.success(text);
+  };
 
   return (
     <>
@@ -102,13 +107,7 @@ export default function ParametresPage() {
         <h1 className="text-2xl font-extrabold">Paramètres</h1>
         <p className="text-muted-foreground">Votre compte et le fonctionnement de {shop ? shop.name : "votre établissement"}.</p>
       </div>
-      {message && (
-        <p role="status" className="text-sm font-semibold text-success">
-          {message}
-        </p>
-      )}
-
-      <Tabs defaultValue="compte" className="min-w-0" onValueChange={() => setMessage("")}>
+      <Tabs defaultValue="compte" className="min-w-0">
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="compte">Compte</TabsTrigger>
           <TabsTrigger value="reservations">Réservations</TabsTrigger>
@@ -225,6 +224,7 @@ function AccountTab({ onSaved }: { onSaved: (message: string) => void }) {
           </CardContent>
         </Card>
         {company && <CompanyCard initial={company} onSaved={onSaved} />}
+        <DisplayPreferencesCard />
       </div>
 
       <div className="flex flex-col gap-4">

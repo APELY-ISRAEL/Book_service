@@ -102,7 +102,7 @@ async function backfillShopSettings() {
     .where(isNull(shopSettings.shopId));
   if (missing.length === 0) return;
 
-  await db.insert(shopSettings).values(missing).onConflictDoNothing();
+  await db.insert(shopSettings).values(missing.map((row) => ({ ...row, autoConfirm: false }))).onConflictDoNothing();
   console.info(`[seed] Settings created for ${missing.length} existing shop(s)`);
 }
 

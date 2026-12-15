@@ -17,6 +17,7 @@ import { BOOKING_STATUS_LABELS, formatMoney } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { BookingStatus, Paginated } from "@/types/admin";
 import { PAYMENT_METHOD_LABELS, type AgendaBooking, type Payment, type PaymentMethod, type ShopSettings } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 type Filter = "upcoming" | "pending" | "past" | "cancelled";
 
@@ -59,6 +60,7 @@ function ShopReservations({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/bookings/${id}/status`, { method: "PATCH", body: { status } });
+      toast.success({ ACCEPTED: "Réservation confirmée.", REJECTED: "Réservation refusée.", CANCELLED: "Réservation annulée.", COMPLETED: "Rendez-vous marqué comme terminé.", PENDING: "Réservation remise en attente." }[status]);
       reload();
     } catch (err) {
       setError(errorMessage(err, { 409: "Ce changement n'est plus possible pour cette réservation." }));
@@ -70,6 +72,7 @@ function ShopReservations({ shopId }: { shopId: string }) {
     setError("");
     try {
       await api(`/shops/${shopId}/payments`, { method: "POST", body: { bookingId: cashing.id, method } });
+      toast.success("Paiement encaissé.");
       setCashing(null);
       reloadPaid();
     } catch (err) {
@@ -244,6 +247,7 @@ function MoveDialog({ booking, today, onClose, onMoved }: { booking: AgendaBooki
     setError("");
     try {
       await api(`/bookings/${booking.id}/reschedule`, { method: "PATCH", body: { startAt } });
+      toast.success("Rendez-vous déplacé.");
       onMoved();
     } catch (err) {
       setError(errorMessage(err, { 409: "Ce créneau n'est plus disponible : choisissez-en un autre." }));

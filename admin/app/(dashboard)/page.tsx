@@ -11,6 +11,7 @@ import { adminApi, errorMessage } from "@/lib/api";
 import { AUDIT_ACTION_LABELS, BOOKING_STATUS_LABELS, formatWhen } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import type { AuditLog, BookingStatus, Paginated, PlatformShop, PlatformStats, ReportedReview } from "@/types/admin";
+import { toast } from "sonner";
 
 const chartConfig = { count: { label: "Réservations", color: "var(--chart-1)" } } satisfies ChartConfig;
 
@@ -31,6 +32,7 @@ export default function OverviewPage() {
     setActionError("");
     try {
       await adminApi(`/admin/avis/${id}/moderation`, { method: "PATCH", body: { decision } });
+      toast.success(decision === "kept" ? "Avis conservé." : "Avis retiré.");
       reloadReviews();
       reloadLogs();
     } catch (err) {

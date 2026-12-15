@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { adminApi, ApiError, errorMessage, saveAdminSession, type AdminSession } from "@/lib/api";
 import { isValidEmail } from "@/lib/validation";
 import { PasswordInput } from "./password-input";
+import { toast } from "sonner";
 
 function loginError(err: unknown) {
   if (err instanceof ApiError && err.message === "Invalid two-factor code") return "Ce code est incorrect ou a expiré.";
@@ -47,6 +48,7 @@ export function AdminLoginForm() {
       setCode("");
       setNeedsCode(false);
       setLoading(false);
+      toast.success("Connexion réussie", { description: "Bienvenue sur Sérénité RDV." });
       router.push("/");
     } catch (err) {
       setLoading(false);

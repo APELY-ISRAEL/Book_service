@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import type { Shop } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 const STATUS_LABELS: Record<Shop["status"], string> = {
   pending: "En attente de validation",
@@ -70,7 +71,6 @@ function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categori
   const { reloadShops } = useOwner();
   const [form, setForm] = useState(shop ? formOf(shop) : EMPTY_FORM);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const items = categories.map((category) => ({ value: category.id, label: category.name }));
   // The creation dialog opens above the edit form: each field keeps its own id.
@@ -85,7 +85,6 @@ function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categori
           value={form[key]}
           onChange={(e) => {
             setForm({ ...form, [key]: e.target.value });
-            setSaved(false);
           }}
         />
       </Field>
@@ -109,13 +108,14 @@ function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categori
           body: { ...fields, isOnlineBookingEnabled, description: description || null, phone: phone || null },
         });
         await reloadShops();
-        setSaved(true);
+        toast.success("Modifications enregistrées.");
       } else {
         const created = await api<Shop>("/shops", {
           method: "POST",
           body: { ...fields, description: description || undefined, phone: phone || undefined },
         });
         await reloadShops(created.id);
+        toast.success("Établissement créé.");
         onCreated?.();
       }
     } catch (err) {
@@ -162,7 +162,6 @@ function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categori
               value={form.phone}
               onChange={(phone) => {
                 setForm({ ...form, phone });
-                setSaved(false);
               }}
             />
           </Field>
@@ -178,7 +177,6 @@ function ShopForm({ shop, categories, onCreated }: { shop: Shop | null; categori
         )}
         {error && <FieldError>{error}</FieldError>}
         <div className="flex items-center justify-end gap-3">
-          {saved && <span className="text-sm font-semibold text-success">Modifications enregistrées.</span>}
           <Button type="submit" disabled={saving}>
             {shop ? "Enregistrer" : "Créer l'établissement"}
           </Button>
@@ -199,6 +197,7 @@ export default function EtablissementPage() {
     setDeleteError("");
     try {
       await api(`/shops/${shop.id}`, { method: "DELETE" });
+      toast.success("Établissement supprimé.");
       await reloadShops();
     } catch (err) {
       setDeleteError(errorMessage(err, { 409: "Cet établissement a déjà des réservations : il ne peut pas être supprimé, pour garder le suivi." }));

@@ -38,14 +38,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Zip the deliverables
-        run: zip -r "serenite-rdv-livrables-${GITHUB_REF_NAME}.zip" livrables
-
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The deliverables folder is attached only when it is in the repository.
+          assets=()
+          if [ -d livrables ]; then
+            zip -qr "serenite-rdv-livrables-${GITHUB_REF_NAME}.zip" livrables
+            assets+=("serenite-rdv-livrables-${GITHUB_REF_NAME}.zip")
+          fi
           gh release create "$GITHUB_REF_NAME" \
             --title "Sérénité RDV $GITHUB_REF_NAME" \
             --generate-notes \
-            "serenite-rdv-livrables-${GITHUB_REF_NAME}.zip"
+            "${assets[@]}"

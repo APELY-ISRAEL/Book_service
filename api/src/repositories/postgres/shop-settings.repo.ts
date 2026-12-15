@@ -14,7 +14,8 @@ export class PgShopSettingsRepo implements IShopSettingsRepo {
 
   async findOrCreate(shopId: string): Promise<ShopSettingsEntity> {
     // Concurrent first reads may both insert: the loser's insert is a no-op.
-    await this.db.insert(shopSettings).values({ shopId }).onConflictDoNothing();
+    // Réservations à confirmer par le propriétaire tant qu'il n'a pas activé la confirmation automatique.
+    await this.db.insert(shopSettings).values({ shopId, autoConfirm: false }).onConflictDoNothing();
     const rows = await this.db.select().from(shopSettings).where(eq(shopSettings.shopId, shopId));
     return firstOrThrow(rows, 'shop_settings');
   }

@@ -29,6 +29,8 @@ export const Palette = {
   dangerSoft: '#FDECEA',
   amber: '#B54708',
   amberSoft: '#FEF0C7',
+  green: '#047857',
+  greenSoft: '#ECFDF3',
 
   white: '#FFFFFF',
   shadow: '#0A1424',
@@ -61,12 +63,15 @@ export const AppColors = {
   errorSoft: Palette.dangerSoft,
   warning: Palette.amber,
   warningSoft: Palette.amberSoft,
+  success: Palette.green,
+  successSoft: Palette.greenSoft,
   shadow: Palette.shadow,
 
   // Translucent layers on the dark blue surfaces
   onDarkSubtle: 'rgba(255, 255, 255, 0.12)',
   onDarkBadge: 'rgba(255, 255, 255, 0.14)',
   onDarkTrack: 'rgba(255, 255, 255, 0.18)',
+  onDarkBorder: 'rgba(255, 255, 255, 0.4)',
   backdrop: 'rgba(10, 20, 36, 0.4)',
 } as const;
 

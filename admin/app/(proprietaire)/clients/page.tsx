@@ -16,6 +16,7 @@ import { BOOKING_STATUS_LABELS, formatMoney } from "@/lib/format";
 import { useApi, useDebounced } from "@/lib/use-api";
 import type { Paginated } from "@/types/admin";
 import type { AgendaBooking, ShopClient } from "@/types/proprietaire";
+import { toast } from "sonner";
 
 export default function ClientsPage() {
   const { shop } = useOwner();
@@ -54,7 +55,8 @@ function ShopClients({ shopId }: { shopId: string }) {
       // The API refuses an empty note: emptying the field removes it.
       if (text) await api(path, { method: "PUT", body: { note: text } });
       else if (selected.note) await api(path, { method: "DELETE" });
-      setNoteMessage("Note enregistrée.");
+      setNoteMessage("");
+      toast.success(text ? "Note enregistrée." : "Note supprimée.");
       reload();
     } catch (err) {
       setNoteError(errorMessage(err));
