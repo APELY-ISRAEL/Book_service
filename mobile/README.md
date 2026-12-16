@@ -11,14 +11,20 @@ Toutes les données viennent de l'API ([`../api`](../api/README.md)).
 
 **Prérequis :** Node.js 22, l'API qui tourne, l'application **Expo Go** sur le téléphone.
 
-1. Créer le fichier `mobile/.env` (jamais commité) :
+1. Créer le fichier `mobile/.env` à partir de l'exemple :
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Puis y mettre l'adresse de l'API vue depuis le téléphone :
 
    ```
    EXPO_PUBLIC_API_URL=http://<adresse IP du PC>:3000
    ```
 
-   - En local, le téléphone et le PC doivent être sur le **même Wi-Fi**, et l'API doit écouter sur `HOST=0.0.0.0`.
-   - Pour utiliser l'API en ligne, mettre son URL publique (https).
+   - Le téléphone et le PC doivent être sur le **même Wi-Fi**, et l'API doit écouter sur `HOST=0.0.0.0` (déjà le cas dans l'exemple de l'API).
+   - Pour tester dans le navigateur du PC (touche `w`), `http://localhost:3000` suffit.
 
 2. Installer puis lancer :
 

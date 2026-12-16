@@ -17,7 +17,11 @@ Elle porte toutes les règles métier : comptes, établissements, créneaux, ré
    docker run -d --name postgres-dev --restart unless-stopped -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
    ```
 
-2. Créer le fichier `api/.env` (jamais commité) avec au minimum `DATABASE_URL`, `JWT_SECRET`, `ADMIN_JWT_SECRET` et les variables `SEED_ADMIN_*` (voir la section 6).
+2. Créer le fichier `api/.env` à partir de l'exemple (les valeurs fournies suffisent en local) :
+
+   ```bash
+   cp .env.example .env
+   ```
 
 3. Installer, créer les tables, ajouter les données de départ, lancer :
 
@@ -35,6 +39,10 @@ Elle porte toutes les règles métier : comptes, établissements, créneaux, ré
    ```
 
 4. L'API répond sur http://localhost:3000 et sa **documentation interactive** est sur http://localhost:3000/docs.
+
+En local, avec le `.env` d'exemple :
+- les e-mails ne partent pas (aucune clé) et **tous les codes de vérification valent `123456`** (`DEV_OTP_CODE`) ;
+- le premier administrateur est `admin@serenite-rdv.local` / `Admin1234!` (variables `SEED_ADMIN_*`).
 
 > Chaque requête doit porter le paramètre `?api-version=v1` (Swagger l'ajoute tout seul).
 

@@ -15,10 +15,10 @@ Toutes les données viennent de l'API ([`../api`](../api/README.md)).
 
 **Prérequis :** Node.js 22 et l'API qui tourne.
 
-1. Créer le fichier `admin/.env.local` (jamais commité) :
+1. Créer le fichier `admin/.env.local` à partir de l'exemple (il pointe vers l'API locale, `http://localhost:3000`) :
 
-   ```
-   NEXT_PUBLIC_API_URL=http://localhost:3000
+   ```bash
+   cp .env.example .env.local
    ```
 
 2. Installer puis lancer :
@@ -32,7 +32,7 @@ Toutes les données viennent de l'API ([`../api`](../api/README.md)).
 
 3. Ouvrir http://localhost:3001 :
    - espace propriétaire : http://localhost:3001/connexion
-   - console d'administration : http://localhost:3001/login (le premier compte admin est créé par `npm run db:seed` dans l'API)
+   - console d'administration : http://localhost:3001/login, avec `admin@serenite-rdv.local` / `Admin1234!` (compte créé par `npm run db:seed` dans l'API)
 
 | Commande | Effet |
 |---|---|
