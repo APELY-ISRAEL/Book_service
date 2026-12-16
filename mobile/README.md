@@ -1,64 +1,130 @@
 # Mobile — Sérénité RDV (application client)
 
-Application des clients : trouver un service, réserver un créneau libre, suivre ses rendez-vous.
-Expo 58 · React Native · Expo Router · TypeScript. Les données viennent de l'API (`../api`).
+Application des **clients** : trouver un établissement, réserver un créneau libre, suivre et noter ses rendez-vous.
+Toutes les données viennent de l'API ([`../api`](../api/README.md)).
 
-## Ce qui est fait
+**Technologies :** Expo 58 · React Native 0.88 · Expo Router (routage par fichiers) · TypeScript · Zod · Lucide · police Plus Jakarta Sans.
 
-| Écran | Fichier | Contenu |
-|---|---|---|
-| Introduction animée | `src/app/aniamtion.tsx` | À chaque lancement, « Passer » pour continuer |
-| Bienvenue | `src/app/auth/welcome.tsx` | Premier lancement |
-| Connexion, inscription | `auth/login.tsx`, `auth/register.tsx` | E-mail et mot de passe, force du mot de passe, CGU |
-| Code de vérification | `auth/otp.tsx` | Code à 6 chiffres reçu par e-mail |
-| Mot de passe oublié | `auth/email.tsx`, `auth/reset-password.tsx` | Code puis nouveau mot de passe |
-| Explorer | `(app)/client/(tabs)/explore.tsx` | Ville, recherche, catégories, réservation rapide, recommandations |
-| Réserver | `(app)/client/(tabs)/book.tsx` | Jour, professionnel, créneau libre ; alerte si aucun créneau |
-| Mes RDV | `(app)/client/(tabs)/appointments.tsx` | À venir / historique, statut, modifier, annuler, ajouter à l'agenda, noter |
-| Menu, profil | `(app)/profile.tsx` | Informations, photo, mot de passe |
-| Paramètres | `(app)/settings/` | Notifications, rappels et confirmation de présence, alertes de créneaux, aide et mentions |
+---
 
-**Réservation :** la demande part avec le statut « En attente ». Le message « Demande envoyée. Le professionnel va confirmer votre rendez-vous. » s'affiche, puis le client est prévenu quand le propriétaire confirme ou refuse.
+## 1. Lancer l'application
 
-Barre d'onglets : l'onglet actif est signalé par la couleur de son icône. Police Plus Jakarta Sans, icônes Lucide.
+**Prérequis :** Node.js 22, l'API qui tourne, l'application **Expo Go** sur le téléphone.
 
-## Lancer en local
+1. Créer le fichier `mobile/.env` (jamais commité) :
 
-L'API doit tourner et être joignable depuis le téléphone (`HOST=0.0.0.0`).
+   ```
+   EXPO_PUBLIC_API_URL=http://<adresse IP du PC>:3000
+   ```
 
-```bash
-npm install
-npx expo start      # scanner le QR code avec Expo Go
-```
+   - En local, le téléphone et le PC doivent être sur le **même Wi-Fi**, et l'API doit écouter sur `HOST=0.0.0.0`.
+   - Pour utiliser l'API en ligne, mettre son URL publique (https).
 
-Fichier `mobile/.env` :
+2. Installer puis lancer :
 
-```
-EXPO_PUBLIC_API_URL=http://<adresse IP du PC>:3000
-```
+   ```bash
+   npm install
+   ```
+   ```bash
+   npx expo start
+   ```
 
-Le téléphone et le PC doivent être sur le même réseau Wi-Fi. Avec `npx expo start --tunnel`, renseigner obligatoirement cette variable.
+3. Scanner le QR code avec Expo Go (ou appuyer sur `w` pour l'ouvrir dans le navigateur).
 
 | Commande | Effet |
 |---|---|
-| `npx expo start` | Lance Metro (Expo Go, émulateur ou `w` pour le navigateur) |
-| `npx expo lint` | ESLint |
+| `npx expo start` | Lance le serveur Metro (Expo Go, émulateur ou navigateur) |
+| `npx expo start --tunnel` | Même chose hors du réseau local (`EXPO_PUBLIC_API_URL` obligatoire) |
+| `npx expo lint` | Vérification ESLint |
 | `npx tsc --noEmit` | Vérification TypeScript |
 
-## Organisation
+---
+
+## 2. Parcours de l'utilisateur
 
 ```
-src/app/          écrans (routage par fichiers d'Expo Router)
-src/components/   composants par domaine (auth, client, account, navigation, ui…)
-src/services/     appels à l'API (auth, réservations, établissements…)
-src/providers/    session et état global
-src/constants/    couleurs, tailles, typographie
-src/validation/   schémas des formulaires
+Introduction ─► Bienvenue ─► Connexion / Inscription ─► code reçu par e-mail
+                                         │
+                                         ▼  « Connexion réussie » (bandeau vert)
+            ┌──────────── onglets du bas ────────────┐
+            │  Explorer   │   Réserver   │  Mes RDV  │
+            └────────────────────────────────────────┘
+                  ☰ menu de gauche : profil et paramètres
 ```
 
-## Ce qu'il reste à faire
+### Avant la connexion (`src/app/auth/`)
 
-- **Connexion avec Google** : le bouton « Continuer avec Google » existe (`components/auth/social-login.tsx`), il affiche « bientôt disponible ».
-- **Notifications push** : nécessitent un build EAS ; avec Expo Go, l'application utilise la boîte de réception et le bandeau en direct.
-- **Publication** : build EAS (Android / iOS) qui pointe vers l'URL publique de l'API.
-- Le fichier de l'écran d'introduction s'appelle `aniamtion.tsx` (faute de frappe dans le nom, sans effet sur l'application).
+| Écran | Fichier | Contenu |
+|---|---|---|
+| Introduction animée | `src/app/aniamtion.tsx` | Présentation au lancement, bouton « Passer » |
+| Bienvenue | `auth/welcome.tsx` | Premier lancement : avantages, « Créer un compte » ou « J'ai déjà un compte » |
+| Connexion | `auth/login.tsx` | E-mail et mot de passe ; bandeau vert « Connexion réussie » |
+| Inscription | `auth/register.tsx` | Nom, e-mail, téléphone, mot de passe (indicateur de force), CGU |
+| Code de vérification | `auth/otp.tsx` | Code à 6 chiffres reçu par e-mail pour activer le compte |
+| Mot de passe oublié | `auth/email.tsx`, `auth/reset-password.tsx` | Code par e-mail puis nouveau mot de passe |
+
+### Onglets du bas (`src/app/(app)/client/(tabs)/`)
+
+| Onglet | Fichier | Contenu |
+|---|---|---|
+| **Explorer** | `explore.tsx` | « Autour de vous » (villes qui ont des établissements, filtre par ville), recherche, catégories, réservation rapide du dernier service, établissements recommandés avec leur prochain créneau |
+| **Réserver** | `book.tsx` | S'ouvre avec « Voir les créneaux » : choix du jour (14 jours), du professionnel et d'un créneau libre ; alerte possible si rien n'est libre |
+| **Mes RDV** | `appointments.tsx` | À venir / historique, statut (en attente, confirmé, refusé…), déplacer, annuler, ajouter à l'agenda du téléphone, laisser un avis |
+
+L'en-tête (menu, titre, cloche des notifications) reste fixe quand on fait défiler la page.
+
+### Menu de gauche (`src/components/navigation/app-drawer-content.tsx`)
+
+| Partie | Contenu |
+|---|---|
+| En-tête | « Sérénité RDV » et un bouton ✕ pour fermer |
+| Carte du client | Photo, nom, e-mail (ouvre le profil) |
+| Mon compte | **Profil** (`(app)/profile.tsx`) : bandeau bleu, photo centrée (voir en grand, changer, retirer), informations, mot de passe, suppression du compte |
+| Paramètres | **Notifications** (`settings/notification-preferences.tsx` : boîte de réception, push, SMS, e-mail, créneaux libérés) · **Réservations** (`settings/bookings.tsx` : rappels, mes rendez-vous, alertes de créneaux) · **Langue** et **Thème**, choisis directement dans le menu · **Aide et confidentialité** (se déplie : centre d'aide, conditions d'utilisation, confidentialité) |
+| Bas du menu | Se déconnecter, numéro de version |
+
+---
+
+## 3. Comment se passe une réservation
+
+1. Le client choisit un service dans **Explorer**, puis « Voir les créneaux ».
+2. Il choisit un jour, un professionnel (ou « peu importe ») et un créneau libre. Les créneaux sont calculés par l'API : horaires de l'établissement, fermetures et rendez-vous déjà pris.
+3. La demande part avec le statut **« En attente »** : « Demande envoyée. Le professionnel va confirmer votre rendez-vous. »
+4. Quand le propriétaire **confirme** ou **refuse** depuis le web, le client reçoit une notification (cloche et boîte de réception).
+5. Après le rendez-vous, le client peut laisser un avis dans **Mes RDV**.
+
+Les messages d'erreur de l'API sont traduits en français dans `src/utils/api-error-message.ts` (par exemple « L'établissement est fermé sur ce créneau »).
+
+---
+
+## 4. Organisation du code
+
+```
+src/
+  app/                 écrans ; chaque fichier est une route (Expo Router)
+    auth/              avant la connexion
+    (app)/             après la connexion (menu de gauche)
+      client/(tabs)/   les trois onglets
+      settings/        pages ouvertes depuis le menu
+      profile.tsx      profil
+  components/          composants par domaine : auth, client, account, navigation, ui
+  services/            appels à l'API (auth, catalogue, réservations, notifications…)
+  lib/api/client.ts    client HTTP : jeton, renouvellement, paramètre api-version
+  providers/           session, notifications, bandeau de succès
+  hooks/               useAuth, useApiQuery, useAvatarUpload…
+  constants/           couleurs, tailles, typographie (aucune couleur écrite en dur dans les écrans)
+  validation/          schémas Zod des formulaires
+  types/               types des réponses de l'API
+```
+
+La session (jeton d'accès + refresh token) est gardée sur le téléphone ; le jeton est renouvelé automatiquement quand il expire.
+
+---
+
+## 5. Ce qui reste à faire
+
+- **Langue anglaise et thème sombre** : les choix s'affichent dans le menu, mais l'application reste en français et en thème clair.
+- **Connexion avec Google** : le bouton existe (`components/auth/social-login.tsx`) et affiche « bientôt disponible ».
+- **Notifications push** : demandent un build EAS ; avec Expo Go, l'application utilise la boîte de réception et le bandeau en direct.
+- **Publication** : build EAS (Android / iOS) pointant vers l'URL publique de l'API.
+- Le fichier de l'introduction s'appelle `aniamtion.tsx` (faute de frappe dans le nom, sans effet sur l'application).
