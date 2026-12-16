@@ -140,14 +140,19 @@ export class AvailabilityService {
 
   /**
    * Opening windows on `date`: none if the shop is closed that day; the
-   * professional's own hours when they have some, otherwise the shop's.
+   * professional's own hours when they have a weekly schedule or a row for
+   * that date, otherwise the shop's.
    */
   private async windowsFor(shopId: string, date: string, staffId: string | null): Promise<AvailabilityEntity[]> {
     if (await this.closureRepo.findCovering(shopId, date)) return [];
     const dayOfWeek = dayOfWeekOf(date);
     if (staffId) {
+      // Their own hours apply when they have a weekly schedule, or a row for this very date.
+      // A one-off date in the past no longer replaces the shop's hours.
       const own = await this.repo.findByShopId(shopId, { staffId });
-      if (own.length > 0) return this.repo.findForDate(shopId, date, dayOfWeek, staffId);
+      if (own.some((row) => row.specificDate === null || row.specificDate === date)) {
+        return this.repo.findForDate(shopId, date, dayOfWeek, staffId);
+      }
     }
     return this.repo.findForDate(shopId, date, dayOfWeek);
   }
